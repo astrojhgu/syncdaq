@@ -2,8 +2,8 @@
   msg_id: 0
   clk_src: 2
   pps_src: 1
-- !Sync
-  msg_id: 0
+
+
 - !XGbeCfgSingle
   msg_id: 287454020
   port_id: 0
@@ -20,6 +20,8 @@
   cfg:
     dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
     src_mac: [0x10,0x70,0xfd,0xb3,0x61,0xef]
+    #dst_mac: [0,0,0,0,0,0]
+    #src_mac: [0,0,0,0,0,0]
     dst_ip:  [10,100,11,1]
     src_ip:  [10,100,11,21]
     dst_port: 4001
@@ -30,6 +32,8 @@
   cfg:
     dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
     src_mac: [0x10,0x70,0xfd,0xb3,0x62,0xef]
+    #dst_mac: [0,0,0,0,0,0]
+    #src_mac: [0,0,0,0,0,0]
     dst_ip:  [10,100,11,1]
     src_ip:  [10,100,11,22]
     dst_port: 4002
@@ -50,6 +54,8 @@
   cfg:
     dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
     src_mac: [0x10,0x70,0xfd,0xb3,0x64,0xef]
+    #dst_mac: [0,0,0,0,0,0]
+    #src_mac: [0,0,0,0,0,0]
     dst_ip:  [10,100,11,1]
     src_ip:  [10,100,11,24]
     dst_port: 4004
@@ -60,6 +66,8 @@
   cfg:
     dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
     src_mac: [0x10,0x70,0xfd,0xb3,0x65,0xef]
+    #dst_mac: [0,0,0,0,0,0]
+    #src_mac: [0,0,0,0,0,0]
     dst_ip:  [10,100,11,1]
     src_ip:  [10,100,11,25]
     dst_port: 4005
@@ -70,6 +78,8 @@
   cfg:
     dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
     src_mac: [0x10,0x70,0xfd,0xb3,0x66,0xef]
+    #dst_mac: [0,0,0,0,0,0]
+    #src_mac: [0,0,0,0,0,0]
     dst_ip:  [10,100,11,1]
     src_ip:  [10,100,11,26]
     dst_port: 4006
@@ -84,10 +94,13 @@
     src_ip:  [10,100,11,27]
     dst_port: 4007
     src_port: 3001
+- !Sync
+  msg_id: 0
 - !SetMixer
   msg_id: 0
-  freq: -360
-  phase: 0
+  nports: 8
+  freq: [257, 257, 257, 257, 257, 257, 257, 257]
+  phase: [0, 0, 0, 0, 0, 0, 0, 0]
   sync: 1
   
   
