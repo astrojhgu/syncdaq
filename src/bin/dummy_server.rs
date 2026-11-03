@@ -122,15 +122,15 @@ fn main() {
             //StreamStartReply { msg_id } => *msg_id = mid,
             StreamStop { msg_id } => StreamStopReply { msg_id },
             //StreamStopReply { msg_id } => *msg_id = mid,
-            BitShift {
+            SetBitShift {
                 msg_id,
                 port_id,
                 lsb_bit_idx,
             } => {
                 shifts.insert(port_id, lsb_bit_idx);
-                BitShiftReply { msg_id }
+                SetBitShiftReply { msg_id }
             }
-            QueryBitShift { msg_id, port_id } => QueryBitShiftReply {
+            GetBitShift { msg_id, port_id } => GetBitShiftReply {
                 msg_id,
                 lsb_bit_idx: shifts.get(&port_id).copied().unwrap_or(0),
             },

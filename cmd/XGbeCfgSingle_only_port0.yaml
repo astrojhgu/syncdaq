@@ -1,0 +1,85 @@
+# 100G 参数装订：只保留 port 0（通道 0），禁用 port 1..7。
+# 机制：RfdcPacker 判定「dst_mac != 0 才发包」，把通道的 dst_mac(src_mac) 置 0 即停发。
+# 通道 0 发往本机数据网：dst_ip=10.100.11.1 dst_port=4000 dst_mac=<eno1np0 MAC>。
+# 用法：./send_cmd.sh -a 192.168.5.174:3000 -c cmd/XGbeCfgSingle_only_port0.yaml -d 1 -t 3
+#   或 ./target/release/send_cmd -a 192.168.5.174:3000 -c cmd/XGbeCfgSingle_only_port0.yaml -d 0 -t 3
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 0
+  cfg:
+    dst_mac: [0x10,0x70,0xfd,0xb3,0x68,0xde]
+    src_mac: [0x10,0x70,0xfd,0xb3,0x60,0xef]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,20]
+    dst_port: 4000
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 1
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,21]
+    dst_port: 4001
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 2
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,22]
+    dst_port: 4002
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 3
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,23]
+    dst_port: 4003
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 4
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,24]
+    dst_port: 4004
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 5
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,25]
+    dst_port: 4005
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 6
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,26]
+    dst_port: 4006
+    src_port: 3001
+- !XGbeCfgSingle
+  msg_id: 287454020
+  port_id: 7
+  cfg:
+    dst_mac: [0,0,0,0,0,0]
+    src_mac: [0,0,0,0,0,0]
+    dst_ip:  [10,100,11,1]
+    src_ip:  [10,100,11,27]
+    dst_port: 4007
+    src_port: 3001

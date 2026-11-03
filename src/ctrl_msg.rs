@@ -232,17 +232,17 @@ pub enum CtrlMsg {
     #[brw(magic(0xff_00_02_05_u32))]
     StreamStopReply { msg_id: u32 },
     #[brw(magic(0x06_u32))]
-    BitShift {
+    SetBitShift {
         msg_id: u32,
         port_id: u32,
         lsb_bit_idx: u32,
     },
     #[brw(magic(0xff_00_00_06_u32))]
-    BitShiftReply { msg_id: u32 },
+    SetBitShiftReply { msg_id: u32 },
     #[brw(magic(0x01_06_u32))]
-    QueryBitShift { msg_id: u32, port_id: u32 },
+    GetBitShift { msg_id: u32, port_id: u32 },
     #[brw(magic(0xff_00_01_06_u32))]
-    QueryBitShiftReply { msg_id: u32, lsb_bit_idx: u32 },
+    GetBitShiftReply { msg_id: u32, lsb_bit_idx: u32 },
     #[brw(magic(0x07_u32))]
     PwrCtrl { msg_id: u32, op_code: u32 },
     #[brw(magic(0xff_00_00_07_u32))]
@@ -828,29 +828,29 @@ impl Display for CtrlMsg {
             CtrlMsg::StreamStopReply { msg_id } => {
                 writeln!(f, "StreamStopReply{{msg_id: {msg_id}}}")
             }
-            CtrlMsg::BitShift {
+            CtrlMsg::SetBitShift {
                 msg_id,
                 port_id,
                 lsb_bit_idx,
             } => {
                 writeln!(
                     f,
-                    "BitShift{{ msg_id: {msg_id}, port_id: {port_id}, lsb_bit_idx: {lsb_bit_idx} }}"
+                    "SetBitShift{{ msg_id: {msg_id}, port_id: {port_id}, lsb_bit_idx: {lsb_bit_idx} }}"
                 )
             }
-            CtrlMsg::BitShiftReply { msg_id } => {
-                writeln!(f, "BitShiftReply{{msg_id: {msg_id}}}")
+            CtrlMsg::SetBitShiftReply { msg_id } => {
+                writeln!(f, "SetBitShiftReply{{msg_id: {msg_id}}}")
             }
-            CtrlMsg::QueryBitShift { msg_id, port_id } => {
-                writeln!(f, "QueryBitShift{{ msg_id: {msg_id}, port_id: {port_id} }}")
+            CtrlMsg::GetBitShift { msg_id, port_id } => {
+                writeln!(f, "GetBitShift{{ msg_id: {msg_id}, port_id: {port_id} }}")
             }
-            CtrlMsg::QueryBitShiftReply {
+            CtrlMsg::GetBitShiftReply {
                 msg_id,
                 lsb_bit_idx,
             } => {
                 writeln!(
                     f,
-                    "QueryBitShiftReply{{ msg_id: {msg_id}, lsb_bit_idx: {lsb_bit_idx} }}"
+                    "GetBitShiftReply{{ msg_id: {msg_id}, lsb_bit_idx: {lsb_bit_idx} }}"
                 )
             }
             CtrlMsg::PwrCtrl { msg_id, op_code } => {
@@ -1333,10 +1333,10 @@ impl CtrlMsg {
             StreamStartReply { msg_id } => *msg_id = mid,
             StreamStop { msg_id } => *msg_id = mid,
             StreamStopReply { msg_id } => *msg_id = mid,
-            BitShift { msg_id, .. } => *msg_id = mid,
-            BitShiftReply { msg_id, .. } => *msg_id = mid,
-            QueryBitShift { msg_id, .. } => *msg_id = mid,
-            QueryBitShiftReply { msg_id, .. } => *msg_id = mid,
+            SetBitShift { msg_id, .. } => *msg_id = mid,
+            SetBitShiftReply { msg_id, .. } => *msg_id = mid,
+            GetBitShift { msg_id, .. } => *msg_id = mid,
+            GetBitShiftReply { msg_id, .. } => *msg_id = mid,
             PwrCtrl { msg_id, .. } => *msg_id = mid,
             PwrCtrlReply { msg_id, .. } => *msg_id = mid,
             ClrOv { msg_id, .. } => *msg_id = mid,
@@ -1410,10 +1410,10 @@ impl CtrlMsg {
             StreamStartReply { msg_id } => *msg_id,
             StreamStop { msg_id } => *msg_id,
             StreamStopReply { msg_id } => *msg_id,
-            BitShift { msg_id, .. } => *msg_id,
-            BitShiftReply { msg_id, .. } => *msg_id,
-            QueryBitShift { msg_id, .. } => *msg_id,
-            QueryBitShiftReply { msg_id, .. } => *msg_id,
+            SetBitShift { msg_id, .. } => *msg_id,
+            SetBitShiftReply { msg_id, .. } => *msg_id,
+            GetBitShift { msg_id, .. } => *msg_id,
+            GetBitShiftReply { msg_id, .. } => *msg_id,
             PwrCtrl { msg_id, .. } => *msg_id,
             PwrCtrlReply { msg_id } => *msg_id,
             ClrOv { msg_id } => *msg_id,
