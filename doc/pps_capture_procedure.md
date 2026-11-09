@@ -225,7 +225,46 @@ send_cmd -a 192.168.5.164:3000 -c cmd/StreamStop.yaml -t 3
 
 ---
 
-## 7. 数据与清理
+## 7. PL 复位（`pl_reset_pulse`）的作用与验证
+
+`main()` 最前会拉低 `pl_resetn0`（EMIO 95 / `XGpioPs` pin 173）2 ms 再释放，
+把 PL 拉到干净初态，然后才做 LMK / PPS_SEL / CMAC / RFDC 的初始化。
+
+### ⚠ 绝对不要在启动路径上读 PL 寄存器
+
+曾在这个函数里读 `MKPULSECNT.tmp_cnt` 做「复位是否生效」的 before/after 验证。
+**断电冷启动时 PL 刚被 FSBL 配置完，立刻访问该 AXI 从设备会让事务挂起**，
+CPU 卡死在 `Xil_In32` 上，后面的 `init_lmk04828()` 永远跑不到。
+
+现象很有迷惑性：串口停在 `[wdt] last reset was NOT a watchdog reset`（app 已在跑），
+之后没有 `pl_reset:` 打印，`Query` 无回复 —— 看起来像「断电后 LMK 配置丢失 / 配不上」，
+实际是根本没走到 LMK 初始化。去掉 PL 读之后问题消失。
+
+**现在函数内只做 `XGpioPs` 的拉低/释放（纯 PS 侧操作），不碰任何 PL 寄存器。**
+
+### 怎么确认复位真的发生过
+
+在 **app 完全起来之后**读一次 `GetCmacStat` 的 `cycle_count`（PL 的计数器，
+PL 复位会让它从 0 重新计数）：
+
+```bash
+send_cmd -a <板卡IP>:3000 -c cmd/GetCmacStat.yaml
+# 看 cycle_count：除以 322.25e6 得到秒数
+```
+
+实测（320 工程，jtag_run 完成约 120 秒后）：
+
+```
+cycle_count: 26,433,103,828  →  82.0 秒
+```
+
+**82 秒 < 120 秒**，说明计数器在启动早期被清零过。
+
+**局限**：这个数无法区分是 `pl_reset_pulse()` 清的、还是 FSBL 配置 bitstream
+时清的（两者都会清零）。要严格区分只能在复位前后各读一次，而那正是会挂死的位置。
+好在 `AXISGate.arm1` 保证 PPS 对齐不依赖这个复位，所以「精确验证」对功能没有影响。
+
+## 8. 数据与清理
 
 | 工程 | 每轮文件 | 10 轮合计 | 每轮实际磁盘消耗（含 cp + tmp 峰值） |
 |---|---|---|---|
