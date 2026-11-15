@@ -1,0 +1,3 @@
+# 读回 CMAC 回环状态（0x0090 bit0）与当前 stat_rx_aligned（0x0204 bit1）。
+- !GetCmacLoopback
+  msg_id: 0

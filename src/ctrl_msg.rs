@@ -532,6 +532,39 @@ pub enum CtrlMsg {
         /// `STAT_RSFEC_STATUS_REG`（`0x1004`）：RS-FEC 状态（hi_ser 等）。
         rsfec_status: u32,
     },
+    /// 设置 CMAC 内部回环（PG203 v3.1 Table 59：`GT_LOOPBACK_REG` @ `0x0090`，bit0）。
+    ///
+    /// 只写 CMAC 的 AXI4-Lite 寄存器，不碰 GT：本工程 BD 里 CMAC 的
+    /// `gt_loopback_in` 被 tie 成 0，IP 内部是
+    /// `loopback_in = gt_loopback_in | {4{1'b0, ctl_gt_loopback, 1'b0}}`，
+    /// 所以这一 bit 是唯一控制源，4 条 lane 一起切到内部回环。
+    ///
+    /// `mode`：0 = 正常外部链路，1 = CMAC 内部回环；其它值固件回 `InvalidMsg`。
+    ///
+    /// 线上布局：magic(4) + msg_id(4) + mode(4) = 12B。
+    #[brw(magic(0x00_00_13_01_u32))]
+    SetCmacLoopback { msg_id: u32, mode: u32 },
+    /// 16B：msg_id(4) + mode(4) + aligned(4)。
+    /// `mode` 是寄存器回读值（实际生效值），`aligned` 是当前
+    /// `stat_rx_aligned`（`0x0204` bit1）—— 写下去是否生效、链路有没有
+    /// 重新对齐，看这两个字段就够，不用再追一条 Get。
+    #[brw(magic(0xff_00_13_01_u32))]
+    SetCmacLoopbackReply {
+        msg_id: u32,
+        mode: u32,
+        aligned: u32,
+    },
+    /// 读回 CMAC 回环状态（`0x0090` bit0）与当前 aligned。
+    /// 线上布局：magic(4) + msg_id(4) = 8B。
+    #[brw(magic(0x00_00_13_02_u32))]
+    GetCmacLoopback { msg_id: u32 },
+    /// 16B：与 `SetCmacLoopbackReply` 同布局。
+    #[brw(magic(0xff_00_13_02_u32))]
+    GetCmacLoopbackReply {
+        msg_id: u32,
+        mode: u32,
+        aligned: u32,
+    },
     #[brw(magic(0x00_00_20_01_u32))]
     FetchFW {
         msg_id: u32,
@@ -1236,6 +1269,32 @@ impl Display for CtrlMsg {
                     }}"
                 )
             }
+            CtrlMsg::SetCmacLoopback { msg_id, mode } => {
+                writeln!(f, "SetCmacLoopback{{msg_id:{msg_id}, mode:{mode}}}")
+            }
+            CtrlMsg::SetCmacLoopbackReply {
+                msg_id,
+                mode,
+                aligned,
+            } => {
+                writeln!(
+                    f,
+                    "SetCmacLoopbackReply{{msg_id:{msg_id}, mode:{mode}, aligned:{aligned}}}"
+                )
+            }
+            CtrlMsg::GetCmacLoopback { msg_id } => {
+                writeln!(f, "GetCmacLoopback{{msg_id:{msg_id}}}")
+            }
+            CtrlMsg::GetCmacLoopbackReply {
+                msg_id,
+                mode,
+                aligned,
+            } => {
+                writeln!(
+                    f,
+                    "GetCmacLoopbackReply{{msg_id:{msg_id}, mode:{mode}, aligned:{aligned}}}"
+                )
+            }
             CtrlMsg::FetchFW {
                 msg_id,
                 srv_ip,
@@ -1377,6 +1436,10 @@ impl CtrlMsg {
             GetGtReply { msg_id, .. } => *msg_id = mid,
             GetCmacStat { msg_id, .. } => *msg_id = mid,
             GetCmacStatReply { msg_id, .. } => *msg_id = mid,
+            SetCmacLoopback { msg_id, .. } => *msg_id = mid,
+            SetCmacLoopbackReply { msg_id, .. } => *msg_id = mid,
+            GetCmacLoopback { msg_id, .. } => *msg_id = mid,
+            GetCmacLoopbackReply { msg_id, .. } => *msg_id = mid,
             FetchFW { msg_id, .. } => *msg_id = mid,
             FetchFWReply { msg_id, .. } => *msg_id = mid,
             SwitchFW { msg_id, .. } => *msg_id = mid,
@@ -1454,6 +1517,10 @@ impl CtrlMsg {
             GetGtReply { msg_id, .. } => *msg_id,
             GetCmacStat { msg_id, .. } => *msg_id,
             GetCmacStatReply { msg_id, .. } => *msg_id,
+            SetCmacLoopback { msg_id, .. } => *msg_id,
+            SetCmacLoopbackReply { msg_id, .. } => *msg_id,
+            GetCmacLoopback { msg_id, .. } => *msg_id,
+            GetCmacLoopbackReply { msg_id, .. } => *msg_id,
             FetchFW { msg_id, .. } => *msg_id,
             FetchFWReply { msg_id, .. } => *msg_id,
             SwitchFW { msg_id, .. } => *msg_id,
@@ -2165,5 +2232,59 @@ mod layout_tests {
         assert_eq!(&b[252..256], &0xf_u32.to_le_bytes(), "block_lock@252");
         assert_eq!(&b[256..260], &0xf_u32.to_le_bytes(), "lane_sync@256");
         assert_eq!(&b[276..280], &0_u32.to_le_bytes(), "rsfec_status@276");
+    }
+
+    /// 锁定 SetCmacLoopback / GetCmacLoopback 的线上布局（与 C 端
+    /// `struct SetCmacLoopback` / `SetCmacLoopbackReply` / `GetCmacLoopback`
+    /// / `GetCmacLoopbackReply` 一一对应）：Set 请求 12B、Get 请求 8B，
+    /// 两个回复都是 16B = msg_type(4)+msg_id(4)+mode(4)+aligned(4)。
+    #[test]
+    fn cmac_loopback_wire_layout() {
+        let req = CtrlMsg::SetCmacLoopback {
+            msg_id: 0x42,
+            mode: 1,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        req.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 12, "SetCmacLoopback 线上长度应为 12B");
+        assert_eq!(&b[0..4], &0x00_00_13_01_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x42_u32.to_le_bytes(), "msg_id@4");
+        assert_eq!(&b[8..12], &1_u32.to_le_bytes(), "mode@8");
+
+        let reply = CtrlMsg::SetCmacLoopbackReply {
+            msg_id: 0x42,
+            mode: 1,
+            aligned: 1,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        reply.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 16, "SetCmacLoopbackReply 线上长度应为 16B");
+        assert_eq!(&b[0..4], &0xff_00_13_01_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x42_u32.to_le_bytes(), "msg_id@4");
+        assert_eq!(&b[8..12], &1_u32.to_le_bytes(), "mode@8");
+        assert_eq!(&b[12..16], &1_u32.to_le_bytes(), "aligned@12");
+
+        let req = CtrlMsg::GetCmacLoopback { msg_id: 0x7 };
+        let mut buf = Cursor::new(Vec::new());
+        req.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 8, "GetCmacLoopback 线上长度应为 8B");
+        assert_eq!(&b[0..4], &0x00_00_13_02_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x7_u32.to_le_bytes(), "msg_id@4");
+
+        let reply = CtrlMsg::GetCmacLoopbackReply {
+            msg_id: 0x7,
+            mode: 0,
+            aligned: 1,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        reply.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 16, "GetCmacLoopbackReply 线上长度应为 16B");
+        assert_eq!(&b[0..4], &0xff_00_13_02_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[8..12], &0_u32.to_le_bytes(), "mode@8");
+        assert_eq!(&b[12..16], &1_u32.to_le_bytes(), "aligned@12");
     }
 }

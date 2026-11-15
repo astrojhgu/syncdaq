@@ -1,0 +1,8 @@
+# 打开 CMAC 内部回环（CMAC AXI4-Lite 0x0090 bit0 = 1）。
+# mode: 0 = 正常外部链路，1 = 内部回环；其它值固件回 InvalidMsg。
+# 回包带寄存器回读 mode 与当前 stat_rx_aligned。
+- !SetCmacLoopback
+  msg_id: 0
+  mode: 1
+- !GetCmacLoopback
+  msg_id: 0
