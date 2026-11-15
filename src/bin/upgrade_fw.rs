@@ -857,7 +857,7 @@ fn run(args: &Args) -> i32 {
             Ok(Some((
                 from,
                 CtrlMsg::QueryReply {
-                    fm_ver,
+                    fw_ver,
                     tick_cnt1,
                     tick_cnt2,
                     locked,
@@ -865,7 +865,7 @@ fn run(args: &Args) -> i32 {
                 },
             ))) => {
                 note(format!(
-                    "board online: {from} fm_ver={fm_ver} (0x{fm_ver:08x}) tick={tick_cnt1}/{tick_cnt2} locked=0x{locked:08x}"
+                    "board online: {from} fw_ver={fw_ver} (0x{fw_ver:08x}) tick={tick_cnt1}/{tick_cnt2} locked=0x{locked:08x}"
                 ));
                 boards.push(from);
             }

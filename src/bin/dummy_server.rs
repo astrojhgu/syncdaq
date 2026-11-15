@@ -60,12 +60,12 @@ fn main() {
         let reply = match msg {
             Query { msg_id } => QueryReply {
                 msg_id,
-                fm_ver: 0x24122420,
+                fw_ver: 0x24122420,
                 tick_cnt1: 10,
                 tick_cnt2: 10,
                 trans_state: 0,
                 locked: 0,
-                _z: 0x1fe,
+                sw_ver: 0x1fe,
                 rfdc_restart_cnt: 0,
                 temperature: 40.0,
                 nports: 8,

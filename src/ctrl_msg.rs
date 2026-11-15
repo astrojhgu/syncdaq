@@ -129,12 +129,12 @@ pub enum CtrlMsg {
     #[brw(magic(0xff_00_00_01_u32))]
     QueryReply {
         msg_id: u32,
-        fm_ver: u32,
+        fw_ver: u32,
         tick_cnt1: u32,
         tick_cnt2: u32,
         trans_state: u32,
         locked: u32,
-        _z: u32,               /* sw 编译时间（UTC 位域，主机打印转本地） */
+        sw_ver: u32,               /* sw 编译时间（UTC 位域，主机打印转本地） */
         rfdc_restart_cnt: u32,
         temperature: f32,
         nports: u32,
@@ -614,12 +614,12 @@ impl Display for CtrlMsg {
             }
             CtrlMsg::QueryReply {
                 msg_id,
-                fm_ver,
+                fw_ver,
                 tick_cnt1,
                 tick_cnt2,
                 trans_state,
                 locked,
-                _z,
+                sw_ver,
                 rfdc_restart_cnt,
                 temperature,
                 nports,
@@ -637,21 +637,21 @@ impl Display for CtrlMsg {
                 pkt_cnt2,
                 axi_frame_cnt2,
             } => {
-                let day: u32 = (fm_ver >> 27) & 0x1F;
-                let month: u32 = (fm_ver >> 23) & 0x0F;
-                let year: u32 = 2000 + ((fm_ver >> 17) & 0x3F);
-                let hour: u32 = (fm_ver >> 12) & 0x1F;
-                let minute: u32 = (fm_ver >> 6) & 0x3F;
-                let second: u32 = fm_ver & 0x3F;
+                let day: u32 = (fw_ver >> 27) & 0x1F;
+                let month: u32 = (fw_ver >> 23) & 0x0F;
+                let year: u32 = 2000 + ((fw_ver >> 17) & 0x3F);
+                let hour: u32 = (fw_ver >> 12) & 0x1F;
+                let minute: u32 = (fw_ver >> 6) & 0x3F;
+                let second: u32 = fw_ver & 0x3F;
 
                 writeln!(f, "QueryReply{{")?;
                 writeln!(f, "  msg_id: {msg_id}")?;
-                writeln!(f, "  fm_ver: 0x{fm_ver:x} ({year}-{month:02}-{day:02} {hour}:{minute}:{second:02})")?;
+                writeln!(f, "  fw_ver: 0x{fw_ver:x} ({year}-{month:02}-{day:02} {hour}:{minute}:{second:02})")?;
                 writeln!(f, "  tick_cnt1: {tick_cnt1}")?;
                 writeln!(f, "  tick_cnt2: {tick_cnt2}")?;
                 writeln!(f, "  trans_state: 0x{trans_state:x}")?;
                 writeln!(f, "  locked: 0x{locked:x}")?;
-                writeln!(f, "  sw_ver: {}", sw_build_time_local(*_z))?;
+                writeln!(f, "  sw_ver: {}", sw_build_time_local(*sw_ver))?;
                 writeln!(f, "  rfdc_restart_cnt: {rfdc_restart_cnt}")?;
                 writeln!(f, "  temperature: {temperature} degC")?;
                 writeln!(f, "  fan_pulse_cnt: {fan_pulse_cnt}")?;
@@ -1803,12 +1803,12 @@ mod layout_tests {
     fn query_reply_wire_layout() {
         let msg = CtrlMsg::QueryReply {
             msg_id: 1,
-            fm_ver: 2,
+            fw_ver: 2,
             tick_cnt1: 3,
             tick_cnt2: 4,
             trans_state: 5,
             locked: 6,
-            _z: 0x6D340B4A,  /* 2026-10-13 00:45:10 UTC（位域样例） */
+            sw_ver: 0x6D340B4A,  /* 2026-10-13 00:45:10 UTC（位域样例） */
             rfdc_restart_cnt: 7,
             temperature: 40.0,
             nports: 8,
@@ -1831,7 +1831,7 @@ mod layout_tests {
         let b = buf.into_inner();
         assert_eq!(b.len(), 336, "QueryReply 线上长度应为 336B");
         assert_eq!(&b[0..4], &0xff_00_00_01_u32.to_le_bytes(), "msg_type@0");
-        assert_eq!(&b[28..32], &0x6D340B4A_u32.to_le_bytes(), "_z@28 (sw 版本)");
+        assert_eq!(&b[28..32], &0x6D340B4A_u32.to_le_bytes(), "sw_ver@28 (sw 版本)");
         assert_eq!(&b[44..48], &3_u32.to_le_bytes(), "boot_mode@44");
         assert_eq!(&b[48..52], &12345_u32.to_le_bytes(), "uptime_s@48");
         assert_eq!(&b[64..68], &100_u32.to_le_bytes(), "smp_rate@64");
