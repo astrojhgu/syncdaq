@@ -134,7 +134,7 @@ pub enum CtrlMsg {
         tick_cnt2: u32,
         trans_state: u32,
         locked: u32,
-        sw_ver: u32,               /* sw 编译时间（UTC 位域，主机打印转本地） */
+        sw_ver: u32, /* sw 编译时间（UTC 位域，主机打印转本地） */
         rfdc_restart_cnt: u32,
         temperature: f32,
         nports: u32,
@@ -164,65 +164,6 @@ pub enum CtrlMsg {
     XGbeCfg { msg_id: u32, cfg: [XGbeCfg; 4] },
     #[brw(magic(0xff_00_00_03_u32))]
     XgbeCfgReply { msg_id: u32 },
-    #[brw(magic(0x04_u32))]
-    I2CScan { msg_id: u32 },
-    #[brw(magic(0xff_00_00_04_u32))]
-    I2CScanReply {
-        msg_id: u32,
-        ndev: u32,
-        #[br(count=ndev)]
-        payload: Vec<u8>,
-    },
-    #[brw(magic(0x01_04_u32))]
-    I2CWrite {
-        msg_id: u32,
-        dev_addr: u32,
-        len: u32,
-        #[br(count = len)]
-        payload: Vec<u8>,
-    },
-    #[brw(magic(0xff_00_01_04_u32))]
-    I2CWriteReply { msg_id: u32, err_code: u32 },
-    #[brw(magic(0x02_04_u32))]
-    I2CWriteReg {
-        msg_id: u32,
-        dev_addr: u32,
-        reg_addr: u32,
-        len: u32,
-        #[br(count=len)]
-        payload: Vec<u8>,
-    },
-    #[brw(magic(0xff_00_02_04_u32))]
-    I2CWriteRegReply { msg_id: u32, err_code: u32 },
-    #[brw(magic(0x03_04_u32))]
-    I2CRead {
-        msg_id: u32,
-        dev_addr: u32,
-        nbytes: u32,
-    },
-    #[brw(magic(0xff_00_03_04_u32))]
-    I2CReadReply {
-        msg_id: u32,
-        err_code: u32,
-        len: u32,
-        #[br(count=len)]
-        payload: Vec<u8>,
-    },
-    #[brw(magic(0x04_04_u32))]
-    I2CReadReg {
-        msg_id: u32,
-        dev_addr: u32,
-        reg_addr: u32,
-        nbytes: u32,
-    },
-    #[brw(magic(0xff_00_04_04_u32))]
-    I2CReadRegReply {
-        msg_id: u32,
-        err_code: u32,
-        len: u32,
-        #[br(count=len)]
-        payload: Vec<u8>,
-    },
     #[brw(magic(0x01_05_u32))]
     StreamStart { msg_id: u32 },
     #[brw(magic(0xff_00_01_05_u32))]
@@ -679,7 +620,10 @@ impl Display for CtrlMsg {
 
                 writeln!(f, "QueryReply{{")?;
                 writeln!(f, "  msg_id: {msg_id}")?;
-                writeln!(f, "  fw_ver: 0x{fw_ver:x} ({year}-{month:02}-{day:02} {hour}:{minute}:{second:02})")?;
+                writeln!(
+                    f,
+                    "  fw_ver: 0x{fw_ver:x} ({year}-{month:02}-{day:02} {hour}:{minute}:{second:02})"
+                )?;
                 writeln!(f, "  tick_cnt1: {tick_cnt1}")?;
                 writeln!(f, "  tick_cnt2: {tick_cnt2}")?;
                 writeln!(f, "  trans_state: 0x{trans_state:x}")?;
@@ -689,7 +633,11 @@ impl Display for CtrlMsg {
                 writeln!(f, "  temperature: {temperature} degC")?;
                 writeln!(f, "  fan_pulse_cnt: {fan_pulse_cnt}")?;
                 writeln!(f, "  nports: {nports}")?;
-                writeln!(f, "  boot_mode: {boot_mode} ({})", boot_mode_name(*boot_mode))?;
+                writeln!(
+                    f,
+                    "  boot_mode: {boot_mode} ({})",
+                    boot_mode_name(*boot_mode)
+                )?;
                 writeln!(f, "  uptime_s: {uptime_s} s")?;
                 writeln!(f, "  smp_rate: {smp_rate} MSps")?;
                 writeln!(f, "  smp_bits: {smp_bits}")?;
@@ -743,111 +691,6 @@ impl Display for CtrlMsg {
             }
             CtrlMsg::XgbeCfgReply { msg_id } => {
                 writeln!(f, "XgbeCfgReply{{msg_id: {msg_id}}}")
-            }
-            CtrlMsg::I2CScan { msg_id } => {
-                writeln!(f, "I2CScan{{msg_id: {msg_id}}}")
-            }
-            CtrlMsg::I2CScanReply {
-                msg_id,
-                ndev,
-                payload,
-            } => {
-                write!(f, "I2CScanReply{{msg_id: {msg_id}, ndev: {ndev}, payload: ")?;
-                for &x in payload {
-                    write!(f, "0x{x:02x} ")?;
-                }
-                writeln!(f, "}}")
-            }
-            CtrlMsg::I2CWrite {
-                msg_id,
-                dev_addr,
-                len: _,
-                payload,
-            } => {
-                write!(f, "I2CWrite{{ msg_id: {msg_id}, dev_addr: 0x{dev_addr:x}, ")?;
-                for &x in payload {
-                    write!(f, " {x:02x}")?;
-                }
-                writeln!(f, "}}")
-            }
-            CtrlMsg::I2CWriteReply { msg_id, err_code } => {
-                writeln!(
-                    f,
-                    "I2CWriteReply{{msg_id: {msg_id}, err_code: 0x{err_code:x}}}"
-                )
-            }
-            CtrlMsg::I2CWriteReg {
-                msg_id,
-                dev_addr,
-                reg_addr,
-                len: _,
-                payload,
-            } => {
-                write!(
-                    f,
-                    "I2CWriteReg{{ msg_id: {msg_id}, dev_addr: 0x{dev_addr:x}, reg_addr: 0x{reg_addr:x}"
-                )?;
-                for &x in payload {
-                    write!(f, " {x:02x}")?;
-                }
-                writeln!(f, "}}")
-            }
-            CtrlMsg::I2CWriteRegReply { msg_id, err_code } => {
-                writeln!(
-                    f,
-                    "I2CWriteRegReply{{msg_id: {msg_id}, err_code: 0x{err_code:x}}}"
-                )
-            }
-            CtrlMsg::I2CRead {
-                msg_id,
-                dev_addr,
-                nbytes,
-            } => {
-                writeln!(
-                    f,
-                    "I2CRead{{msg_id: {msg_id}, dev_addr: 0x{dev_addr:x}, nbytes:{nbytes}}}"
-                )
-            }
-            CtrlMsg::I2CReadReply {
-                msg_id,
-                err_code,
-                len: _,
-                payload,
-            } => {
-                write!(
-                    f,
-                    "I2CReadReply{{ msg_id: {msg_id}, err_code: {err_code:x}, payload:"
-                )?;
-                for &x in payload {
-                    write!(f, " {x:02x}")?;
-                }
-                writeln!(f, "}}")
-            }
-            CtrlMsg::I2CReadReg {
-                msg_id,
-                dev_addr,
-                reg_addr,
-                nbytes,
-            } => {
-                writeln!(
-                    f,
-                    "I2CReadReg{{msg_id: {msg_id}, dev_addr: 0x{dev_addr:x}, reg_addr: 0x{reg_addr:x} nbytes:{nbytes}}}"
-                )
-            }
-            CtrlMsg::I2CReadRegReply {
-                msg_id,
-                err_code,
-                len,
-                payload,
-            } => {
-                write!(
-                    f,
-                    "I2CReadRegReply{{ msg_id: {msg_id}, len:{len}, err_code: {err_code:x} payload:"
-                )?;
-                for &x in payload {
-                    write!(f, " {x:02x}")?;
-                }
-                writeln!(f, "}}")
             }
             CtrlMsg::StreamStart { msg_id } => {
                 writeln!(f, "StreamStart{{msg_id: {msg_id}}}")
@@ -1076,7 +919,11 @@ impl Display for CtrlMsg {
                     bits_to_string(vcc_temp_alarm[1]),
                     bits_to_string(vcc_temp_alarm[3]),
                     // ModPrsL 低有效：插上模块后引脚被拉低 -> 0 = 在位
-                    if *modpresent == 0 { "present" } else { "absent" },
+                    if *modpresent == 0 {
+                        "present"
+                    } else {
+                        "absent"
+                    },
                     cdr_ctrl[0],
                     cdr_ctrl[1],
                     cdr_ctrl[2],
@@ -1378,16 +1225,6 @@ impl CtrlMsg {
             SyncReply { msg_id } => *msg_id = mid,
             XGbeCfg { msg_id, .. } => *msg_id = mid,
             XgbeCfgReply { msg_id } => *msg_id = mid,
-            I2CScan { msg_id } => *msg_id = mid,
-            I2CScanReply { msg_id, .. } => *msg_id = mid,
-            I2CWrite { msg_id, .. } => *msg_id = mid,
-            I2CWriteReply { msg_id, .. } => *msg_id = mid,
-            I2CWriteReg { msg_id, .. } => *msg_id = mid,
-            I2CWriteRegReply { msg_id, .. } => *msg_id = mid,
-            I2CRead { msg_id, .. } => *msg_id = mid,
-            I2CReadReply { msg_id, .. } => *msg_id = mid,
-            I2CReadReg { msg_id, .. } => *msg_id = mid,
-            I2CReadRegReply { msg_id, .. } => *msg_id = mid,
             StreamStart { msg_id } => *msg_id = mid,
             StreamStartReply { msg_id } => *msg_id = mid,
             StreamStop { msg_id } => *msg_id = mid,
@@ -1459,16 +1296,6 @@ impl CtrlMsg {
             SyncReply { msg_id } => *msg_id,
             XGbeCfg { msg_id, .. } => *msg_id,
             XgbeCfgReply { msg_id } => *msg_id,
-            I2CScan { msg_id } => *msg_id,
-            I2CScanReply { msg_id, .. } => *msg_id,
-            I2CWrite { msg_id, .. } => *msg_id,
-            I2CWriteReply { msg_id, .. } => *msg_id,
-            I2CWriteReg { msg_id, .. } => *msg_id,
-            I2CWriteRegReply { msg_id, .. } => *msg_id,
-            I2CRead { msg_id, .. } => *msg_id,
-            I2CReadReply { msg_id, .. } => *msg_id,
-            I2CReadReg { msg_id, .. } => *msg_id,
-            I2CReadRegReply { msg_id, .. } => *msg_id,
             StreamStart { msg_id } => *msg_id,
             StreamStartReply { msg_id } => *msg_id,
             StreamStop { msg_id } => *msg_id,
@@ -1538,8 +1365,7 @@ impl CtrlMsg {
 /// QueryReply 期望长度 = 80B 前缀 + 4 个 u64 数组 × nports；
 /// GetMixerReply 期望长度 = 16B 前缀（含 nports 后的 4B 对齐保留位）+ 2 个 f64 数组 × nports。
 pub fn check_reply_layout(reply: &CtrlMsg, consumed: usize, recv_len: usize) {
-    if let CtrlMsg::QueryReply { nports, .. } = reply
-    {
+    if let CtrlMsg::QueryReply { nports, .. } = reply {
         let expect = 80 + 32 * (*nports as usize);
         if consumed != expect || recv_len != expect {
             eprintln!(
@@ -1548,8 +1374,7 @@ pub fn check_reply_layout(reply: &CtrlMsg, consumed: usize, recv_len: usize) {
             );
         }
     }
-    if let CtrlMsg::GetMixerReply { nports, .. } = reply
-    {
+    if let CtrlMsg::GetMixerReply { nports, .. } = reply {
         let expect = 16 + 16 * (*nports as usize);
         if consumed != expect || recv_len != expect {
             eprintln!(
@@ -1875,7 +1700,7 @@ mod layout_tests {
             tick_cnt2: 4,
             trans_state: 5,
             locked: 6,
-            sw_ver: 0x6D340B4A,  /* 2026-10-13 00:45:10 UTC（位域样例） */
+            sw_ver: 0x6D340B4A, /* 2026-10-13 00:45:10 UTC（位域样例） */
             rfdc_restart_cnt: 7,
             temperature: 40.0,
             nports: 8,
@@ -1898,7 +1723,11 @@ mod layout_tests {
         let b = buf.into_inner();
         assert_eq!(b.len(), 336, "QueryReply 线上长度应为 336B");
         assert_eq!(&b[0..4], &0xff_00_00_01_u32.to_le_bytes(), "msg_type@0");
-        assert_eq!(&b[28..32], &0x6D340B4A_u32.to_le_bytes(), "sw_ver@28 (sw 版本)");
+        assert_eq!(
+            &b[28..32],
+            &0x6D340B4A_u32.to_le_bytes(),
+            "sw_ver@28 (sw 版本)"
+        );
         assert_eq!(&b[44..48], &3_u32.to_le_bytes(), "boot_mode@44");
         assert_eq!(&b[48..52], &12345_u32.to_le_bytes(), "uptime_s@48");
         assert_eq!(&b[64..68], &100_u32.to_le_bytes(), "smp_rate@64");
@@ -1987,7 +1816,11 @@ mod layout_tests {
         let mut buf = Cursor::new(Vec::new());
         reply.write(&mut buf).expect("write");
         let b = buf.into_inner();
-        assert_eq!(b.len(), 96, "QsfpInfoReply 线上长度应为 96B（已去掉 restl）");
+        assert_eq!(
+            b.len(),
+            96,
+            "QsfpInfoReply 线上长度应为 96B（已去掉 restl）"
+        );
         assert_eq!(&b[0..4], &0xff_00_10_01_u32.to_le_bytes(), "msg_type@0");
         assert_eq!(&b[4..8], &0x9_u32.to_le_bytes(), "msg_id@4");
         assert_eq!(&b[8..12], &1_u32.to_le_bytes(), "modsell@8");
