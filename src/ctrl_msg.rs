@@ -506,6 +506,16 @@ pub enum CtrlMsg {
         mode: u32,
         aligned: u32,
     },
+    /// 重新初始化 LMK04828：重下发 136 条寄存器 → 等 PLL 首次锁定 → 对齐
+    /// DCLKout 分频器（SYNC）→ 等重锁。正常约 1.4 s，锁超时最坏 25 s。
+    /// 期间 DCLKout 会短暂 LOW，而 PL 时钟就是 DCLKout6，正在发流时调用会打断数据。
+    /// 线上布局：magic(4) + msg_id(4) = 8B。
+    #[brw(magic(0x00_00_14_01_u32))]
+    InitLmk { msg_id: u32 },
+    /// `locked` 编码与 `QueryReply.locked` 相同：0x0c | PLL1锁<<1 | PLL2锁，0x0f = 双锁。
+    /// 线上布局：magic(4) + msg_id(4) + locked(4) = 12B。
+    #[brw(magic(0xff_00_14_01_u32))]
+    InitLmkReply { msg_id: u32, locked: u32 },
     #[brw(magic(0x00_00_20_01_u32))]
     FetchFW {
         msg_id: u32,
@@ -1142,6 +1152,12 @@ impl Display for CtrlMsg {
                     "GetCmacLoopbackReply{{msg_id:{msg_id}, mode:{mode}, aligned:{aligned}}}"
                 )
             }
+            CtrlMsg::InitLmk { msg_id } => {
+                writeln!(f, "InitLmk{{msg_id: {msg_id}}}")
+            }
+            CtrlMsg::InitLmkReply { msg_id, locked } => {
+                writeln!(f, "InitLmkReply{{msg_id: {msg_id}, locked: 0x{locked:x}}}")
+            }
             CtrlMsg::FetchFW {
                 msg_id,
                 srv_ip,
@@ -1277,6 +1293,8 @@ impl CtrlMsg {
             SetCmacLoopbackReply { msg_id, .. } => *msg_id = mid,
             GetCmacLoopback { msg_id, .. } => *msg_id = mid,
             GetCmacLoopbackReply { msg_id, .. } => *msg_id = mid,
+            InitLmk { msg_id } => *msg_id = mid,
+            InitLmkReply { msg_id, .. } => *msg_id = mid,
             FetchFW { msg_id, .. } => *msg_id = mid,
             FetchFWReply { msg_id, .. } => *msg_id = mid,
             SwitchFW { msg_id, .. } => *msg_id = mid,
@@ -1348,6 +1366,8 @@ impl CtrlMsg {
             SetCmacLoopbackReply { msg_id, .. } => *msg_id,
             GetCmacLoopback { msg_id, .. } => *msg_id,
             GetCmacLoopbackReply { msg_id, .. } => *msg_id,
+            InitLmk { msg_id } => *msg_id,
+            InitLmkReply { msg_id, .. } => *msg_id,
             FetchFW { msg_id, .. } => *msg_id,
             FetchFWReply { msg_id, .. } => *msg_id,
             SwitchFW { msg_id, .. } => *msg_id,
@@ -2071,6 +2091,30 @@ mod layout_tests {
     /// `struct SetCmacLoopback` / `SetCmacLoopbackReply` / `GetCmacLoopback`
     /// / `GetCmacLoopbackReply` 一一对应）：Set 请求 12B、Get 请求 8B，
     /// 两个回复都是 16B = msg_type(4)+msg_id(4)+mode(4)+aligned(4)。
+    /// InitLmk / InitLmkReply 的线上格式：8B / 12B，magic 0x00001401 / 0xff001401。
+    #[test]
+    fn init_lmk_wire_layout() {
+        let req = CtrlMsg::InitLmk { msg_id: 0x5a };
+        let mut buf = Cursor::new(Vec::new());
+        req.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 8, "InitLmk 线上长度应为 8B");
+        assert_eq!(&b[0..4], &0x00_00_14_01_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x5a_u32.to_le_bytes(), "msg_id@4");
+
+        let reply = CtrlMsg::InitLmkReply {
+            msg_id: 0x5a,
+            locked: 0x0f,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        reply.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 12, "InitLmkReply 线上长度应为 12B");
+        assert_eq!(&b[0..4], &0xff_00_14_01_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x5a_u32.to_le_bytes(), "msg_id@4");
+        assert_eq!(&b[8..12], &0x0f_u32.to_le_bytes(), "locked@8");
+    }
+
     #[test]
     fn cmac_loopback_wire_layout() {
         let req = CtrlMsg::SetCmacLoopback {

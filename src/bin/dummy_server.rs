@@ -173,6 +173,12 @@ fn main() {
                 GtSetReply { msg_id }
             }
 
+            // 重新初始化 LMK：dummy 没有硬件，直接回一个「双锁」。
+            InitLmk { msg_id } => {
+                println!("InitLmk: dummy server, 无硬件");
+                InitLmkReply { msg_id, locked: 0x0f }
+            }
+
             GetGt { msg_id } => GetGtReply {
                 msg_id,
                 precursor: gt_precursor,
