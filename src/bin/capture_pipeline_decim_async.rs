@@ -2,9 +2,7 @@
 #![feature(generic_const_exprs)]
 use futures_util::{StreamExt, pin_mut};
 use num::Complex;
-use std::{
-    net::SocketAddrV4,
-};
+use std::net::SocketAddrV4;
 use tokio::{
     fs::File,
     io::{AsyncWriteExt, BufWriter},

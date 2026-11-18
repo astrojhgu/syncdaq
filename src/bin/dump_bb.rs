@@ -2,7 +2,8 @@ use lockfree_object_pool::LinearOwnedReusable;
 use std::{
     fs::File,
     io::{BufWriter, Write},
-    net::UdpSocket, sync::{Arc, atomic::AtomicBool},
+    net::UdpSocket,
+    sync::{Arc, atomic::AtomicBool},
 };
 
 use clap::Parser;

@@ -7,13 +7,11 @@
 // Compare the output of this program against the _master twin on the
 // master branch to verify behavioral consistency between branches.
 
-use syncdaq::{
-    firdecim2::{
-        fir_coeffs::{fir_anti_aliasing_coeffs, fir_half_band_coeffs},
-        firdec_worker::{
-            fir_symmetric_full_rate, fir_symmetric_full_rate_plain, resample2, resample2_plain,
-            StreamState,
-        },
+use syncdaq::firdecim2::{
+    fir_coeffs::{fir_anti_aliasing_coeffs, fir_half_band_coeffs},
+    firdec_worker::{
+        StreamState, fir_symmetric_full_rate, fir_symmetric_full_rate_plain, resample2,
+        resample2_plain,
     },
 };
 
@@ -21,7 +19,10 @@ use syncdaq::{
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u16 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 32) as u16
     }
 }

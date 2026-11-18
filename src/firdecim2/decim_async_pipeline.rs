@@ -26,7 +26,7 @@ where
 
     // 在这里进行 Pin
     let mut pinned_upstream = Box::pin(upstream);
-    
+
     tokio::spawn(async move {
         // 现在可以使用 pinned_upstream，因为 Pin<Box<S>> 实现了 Unpin
         while let Some(item) = pinned_upstream.next().await {

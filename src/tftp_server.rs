@@ -225,7 +225,10 @@ fn parse_rrq(buf: &[u8]) -> Result<Rrq, ServeError> {
             Some(k) if k.is_empty() => break,
             Some(k) => {
                 let v = parts.next().ok_or_else(|| {
-                    ServeError::BadRequest(format!("option {:?} without value", String::from_utf8_lossy(k)))
+                    ServeError::BadRequest(format!(
+                        "option {:?} without value",
+                        String::from_utf8_lossy(k)
+                    ))
                 })?;
                 options.push((
                     String::from_utf8_lossy(k).to_ascii_lowercase(),
@@ -234,7 +237,11 @@ fn parse_rrq(buf: &[u8]) -> Result<Rrq, ServeError> {
             }
         }
     }
-    Ok(Rrq { name, mode, options })
+    Ok(Rrq {
+        name,
+        mode,
+        options,
+    })
 }
 
 fn oack_packet(opts: &[(String, String)]) -> Vec<u8> {
@@ -387,7 +394,15 @@ impl Server {
         peer: SocketAddr,
         progress: &mut dyn FnMut(&Progress),
     ) -> Result<ServeReport, ServeError> {
-        serve_session(opts, self.port, self.port_fallback, rrq, peer, None, progress)
+        serve_session(
+            opts,
+            self.port,
+            self.port_fallback,
+            rrq,
+            peer,
+            None,
+            progress,
+        )
     }
 }
 
@@ -437,7 +452,11 @@ fn wait_for_rrq(
                     OP_WRQ => {
                         // 只读服务：明确拒绝，继续等真正的 RRQ
                         let _ = sock.send_to(&error_packet(ERR_ACCESS, "read-only server"), from);
-                        tlog(opts.debug, 0, format!("refused WRQ from {from} (read-only)"));
+                        tlog(
+                            opts.debug,
+                            0,
+                            format!("refused WRQ from {from} (read-only)"),
+                        );
                     }
                     other => {
                         tlog(
@@ -599,7 +618,9 @@ fn serve_session(
                                     tlog(
                                         debug,
                                         0,
-                                        format!("ANOTHER host {from} is asking for the firmware too"),
+                                        format!(
+                                            "ANOTHER host {from} is asking for the firmware too"
+                                        ),
                                     );
                                 }
                             }
@@ -780,7 +801,11 @@ fn serve_session(
                         session.send_to(&pkt, peer)?;
                     }
                     OP_ERROR => {
-                        let code = if n >= 4 { be_u16(&buf, 2) } else { ERR_UNDEFINED };
+                        let code = if n >= 4 {
+                            be_u16(&buf, 2)
+                        } else {
+                            ERR_UNDEFINED
+                        };
                         let msg = if n > 4 {
                             let body = &buf[4..n];
                             let end = body.iter().position(|b| *b == 0).unwrap_or(body.len());
@@ -793,7 +818,15 @@ fn serve_session(
                     OP_RRQ => {
                         // 客户端在会话端口上重发请求：按重传处理
                         awaiting = if oack.is_some() { 0 } else { 1 };
-                        send_current(&session, peer, awaiting, &oack, &first_data, file.as_slice(), blksize)?;
+                        send_current(
+                            &session,
+                            peer,
+                            awaiting,
+                            &oack,
+                            &first_data,
+                            file.as_slice(),
+                            blksize,
+                        )?;
                         last_progress = Instant::now();
                         next_retransmit = last_progress + retrans_interval;
                     }
@@ -830,7 +863,15 @@ fn serve_session(
                             awaiting
                         ),
                     );
-                    send_current(&session, peer, awaiting, &oack, &first_data, file.as_slice(), blksize)?;
+                    send_current(
+                        &session,
+                        peer,
+                        awaiting,
+                        &oack,
+                        &first_data,
+                        file.as_slice(),
+                        blksize,
+                    )?;
                     next_retransmit = Instant::now() + retrans_interval;
                 }
             }
@@ -853,7 +894,9 @@ fn serve_session(
         tlog(
             opts.debug,
             0,
-            format!("note: peer asked for the file again after the transfer completed ({stray_rrq}x)"),
+            format!(
+                "note: peer asked for the file again after the transfer completed ({stray_rrq}x)"
+            ),
         );
     }
 
@@ -946,7 +989,10 @@ mod tests {
             let payload = block_payload(&file, b, bs);
             let off = (b - 1) as usize * bs;
             if off >= total {
-                assert!(payload.is_empty(), "block {b} should be the empty tail block");
+                assert!(
+                    payload.is_empty(),
+                    "block {b} should be the empty tail block"
+                );
             } else {
                 assert_eq!(payload[0], (off % 251) as u8, "block {b} misaligned");
                 assert_eq!(
@@ -980,9 +1026,6 @@ mod tests {
             ("tsize".to_string(), "35113724".to_string()),
         ]);
         assert_eq!(be_u16(&p, 0), OP_OACK);
-        assert_eq!(
-            &p[2..],
-            b"blksize\01468\0tsize\035113724\0".as_slice()
-        );
+        assert_eq!(&p[2..], b"blksize\01468\0tsize\035113724\0".as_slice());
     }
 }

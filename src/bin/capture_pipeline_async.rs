@@ -1,9 +1,7 @@
 #![allow(incomplete_features)]
 #![feature(generic_const_exprs)]
 use futures_util::{StreamExt, pin_mut};
-use std::{
-    net::SocketAddrV4,
-};
+use std::net::SocketAddrV4;
 use tokio::{
     fs::File,
     io::{AsyncWriteExt, BufWriter},
@@ -12,10 +10,7 @@ use tokio::{
 
 use clap::Parser;
 
-use syncdaq::{
-    async_pipeline::recv_pkt,
-    utils::as_u8_slice,
-};
+use syncdaq::{async_pipeline::recv_pkt, utils::as_u8_slice};
 
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]

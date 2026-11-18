@@ -10,9 +10,8 @@ use syncdaq::{
         I32s,
         fir_coeffs::{fir_anti_aliasing_coeffs, fir_half_band_coeffs},
         firdec_worker::{
-            FirStreamState, fir_symmetric_full_rate, fir_symmetric_full_rate_plain,
+            FirStreamState, StreamState, fir_symmetric_full_rate, fir_symmetric_full_rate_plain,
             fir_symmetric_full_rate_streams, resample2, resample2_plain, resample2_prepared,
-            StreamState,
         },
     },
     payload::N_BYTE_PER_FRAME,
@@ -42,7 +41,9 @@ fn bench_resample2(npkts: usize) -> (f64, f64, f64, f64) {
     let bit_shift = 13;
 
     let mut rng = (0x1234u64..).map(|i| (i.wrapping_mul(1103515245).wrapping_add(12345)) >> 16);
-    let input: Vec<i16> = (0..patch_len * 2).map(|_| (rng.next().unwrap() & 0xffff) as i16).collect();
+    let input: Vec<i16> = (0..patch_len * 2)
+        .map(|_| (rng.next().unwrap() & 0xffff) as i16)
+        .collect();
     let mut output = vec![0i16; patch_len];
     let mut sink: i32 = 0;
 
@@ -117,7 +118,13 @@ fn bench_fir_full_rate(npkts: usize) -> (f64, f64, f64) {
         let mut state = FirStreamState::new();
         let start = Instant::now();
         for _ in 0..npkts {
-            fir_symmetric_full_rate_streams(&input, &mut output, &coeffs_i32, &mut state, bit_shift);
+            fir_symmetric_full_rate_streams(
+                &input,
+                &mut output,
+                &coeffs_i32,
+                &mut state,
+                bit_shift,
+            );
             sink = sink.wrapping_add(output[0] as i32);
         }
         t_streams = start.elapsed().as_secs_f64();

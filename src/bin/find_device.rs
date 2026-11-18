@@ -8,9 +8,8 @@ struct Args {
     addr: String,
 }
 
-
-fn main(){
-    let args=Args::parse();
-    let device_info=get_device_info(args.addr.parse().expect("invalid address"));
+fn main() {
+    let args = Args::parse();
+    let device_info = get_device_info(args.addr.parse().expect("invalid address"));
     println!("{:?}", device_info);
 }

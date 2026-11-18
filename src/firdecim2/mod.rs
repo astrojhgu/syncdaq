@@ -9,4 +9,3 @@ pub const LANES16: usize = 16;
 
 // 注意：在 AVX2 环境下，f32x8 (256-bit) 通常比 f32x16 (512-bit) 兼容性更好且稳定
 pub const LANES8: usize = 8;
-

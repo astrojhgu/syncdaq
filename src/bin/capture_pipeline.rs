@@ -1,5 +1,10 @@
 use lockfree_object_pool::LinearOwnedReusable;
-use std::{fs::File, io::Write, net::UdpSocket, sync::{Arc, atomic::AtomicBool}};
+use std::{
+    fs::File,
+    io::Write,
+    net::UdpSocket,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 use clap::Parser;
 use crossbeam::channel::unbounded;

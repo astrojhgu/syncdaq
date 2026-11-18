@@ -1,4 +1,8 @@
-use std::{sync::Arc, thread::JoinHandle, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    thread::JoinHandle,
+    time::{Duration, Instant},
+};
 
 use chrono::Local;
 use crossbeam::channel::{Receiver, Sender};
@@ -15,7 +19,6 @@ use super::{
     I32s,
     firdec_worker::{FirStreamState, StreamState, resample2_streams},
 };
-
 
 type DTYPE = i16;
 
@@ -183,12 +186,16 @@ pub fn start_decim_pipeline_chain(
     for (s, e) in groups {
         let (send_next, recv_next) = crossbeam::channel::unbounded();
         let shifts = bit_shifts[s..e].to_vec();
-        handles.push(start_decim_group(curr_recv, send_next, fir_coeffs_i32.clone(), shifts));
+        handles.push(start_decim_group(
+            curr_recv,
+            send_next,
+            fir_coeffs_i32.clone(),
+            shifts,
+        ));
         curr_recv = recv_next;
     }
     (handles, curr_recv)
 }
-
 
 pub fn start_fir_pipeline(
     recv: Receiver<LinearOwnedReusable<Payload<Complex<DTYPE>>>>,
@@ -219,7 +226,12 @@ pub fn start_fir_pipeline(
                 std::slice::from_raw_parts_mut(input.data.as_mut_ptr() as *mut DTYPE, patch_len * 2)
             };
 
-            fir_symmetric_full_rate_streams_inplace(input_raw, &fir_coeffs_i32, &mut state, bit_shift);
+            fir_symmetric_full_rate_streams_inplace(
+                input_raw,
+                &fir_coeffs_i32,
+                &mut state,
+                bit_shift,
+            );
 
             // if send.send(output).is_err() {
             //     break;
@@ -242,12 +254,11 @@ pub fn start_fir_pipeline(
             }
 
             let now = Instant::now();
-            if now.duration_since(last_print_time) >= print_interval{
+            if now.duration_since(last_print_time) >= print_interval {
                 let local_time = Local::now().format("%Y-%m-%d %H:%M:%S");
                 eprintln!("{} fir q: {}", local_time, send.len());
                 last_print_time = now;
             }
-
         }
     })
 }

@@ -13,9 +13,9 @@
 //! 同 IP 重复 RRQ 视为丢包重传（会话自己会重传并继续）；已完成的对端再次请求会被
 //! 当成新会话（记一条日志），不复用旧会话。
 
-use crate::tftp_server::{self, ServeOptions, Server};
 /// 复用单会话引擎的错误类型（调用方按同一套语义判断"一条 RRQ 都没来"等致命情况）
 pub use crate::tftp_server::ServeError;
+use crate::tftp_server::{self, ServeOptions, Server};
 use std::{
     net::{IpAddr, SocketAddr, UdpSocket},
     path::PathBuf,
@@ -189,7 +189,11 @@ impl Supervisor {
                       started_at: Instant,
                       force_done: Option<usize>| {
             let g = slots.lock().unwrap();
-            let done = if let Some(f) = force_done { f } else { g.iter().filter(|s| s.done).count() };
+            let done = if let Some(f) = force_done {
+                f
+            } else {
+                g.iter().filter(|s| s.done).count()
+            };
             let acked: u64 = g.iter().map(|s| s.acked.load(Ordering::Relaxed)).sum();
             let ok = outcomes
                 .iter()
@@ -251,10 +255,7 @@ impl Supervisor {
             // 2) 完成判据：所有已开会话都收尾，且静默窗口内没有新 RRQ
             let (all_done, count) = {
                 let g = slots.lock().unwrap();
-                (
-                    !g.is_empty() && g.iter().all(|s| s.done),
-                    g.len(),
-                )
+                (!g.is_empty() && g.iter().all(|s| s.done), g.len())
             };
             if all_done && last_request_at.elapsed() >= opts.quiet_window {
                 crate::tftp_server::tlog_pub(
@@ -358,9 +359,8 @@ impl Supervisor {
                             let acked_cb = acked.clone();
                             let debug = opts.debug;
                             handles.push(thread::spawn(move || {
-                                let outcome = run_session(
-                                    &session_opts, rrq, from, acked_cb, debug,
-                                );
+                                let outcome =
+                                    run_session(&session_opts, rrq, from, acked_cb, debug);
                                 let _ = tx.send((idx, outcome));
                             }));
                             crate::tftp_server::tlog_pub(

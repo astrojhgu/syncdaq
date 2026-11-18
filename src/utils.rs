@@ -191,13 +191,11 @@ fn cpu_base_freq(cpu: usize) -> Option<u32> {
 /// 探测 CPU 的容量权重（Linux sched asymmetric capacity）。
 /// 混合架构下 P 核容量约为 E 核的两倍（如 854 vs 427）；未启用时恒为 1024 或缺失。
 fn cpu_capacity(cpu: usize) -> Option<u32> {
-    std::fs::read_to_string(format!(
-        "/sys/devices/system/cpu/cpu{cpu}/cpu_capacity"
-    ))
-    .ok()?
-    .trim()
-    .parse()
-    .ok()
+    std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity"))
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// 返回某逻辑 CPU 所属物理核的代表 id（thread_siblings_list 中的最小值）。
@@ -223,7 +221,11 @@ fn physical_core_repr(cpu: usize) -> usize {
 pub fn preferred_worker_cores() -> Vec<usize> {
     let n = core_affinity::get_core_ids()
         .map(|v| v.len())
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1));
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(1)
+        });
 
     // 每个物理核: (代表CPU, 该核最大capacity, 该核最大base_freq)
     let mut phys: std::collections::BTreeMap<usize, (usize, u32, u32)> =
@@ -285,7 +287,11 @@ pub fn claim_worker_core() -> Option<usize> {
     let mut claimed = CLAIMED_CORES.lock().unwrap();
     if let Some(list) = std::env::var("SYNCDAQ_CORES")
         .ok()
-        .map(|s| s.split([',', ' ']).filter_map(|x| x.trim().parse::<usize>().ok()).collect::<Vec<_>>())
+        .map(|s| {
+            s.split([',', ' '])
+                .filter_map(|x| x.trim().parse::<usize>().ok())
+                .collect::<Vec<_>>()
+        })
         .filter(|v: &Vec<usize>| !v.is_empty())
     {
         for &c in &list {
@@ -339,8 +345,14 @@ mod tests {
     fn preferred_cores_p_first_when_signal_differentiates() {
         let cores = preferred_worker_cores();
         // 若机器上任一 P/E 信号可区分，则返回顺序必须非增
-        let caps: Vec<u32> = cores.iter().map(|&c| cpu_capacity(c).unwrap_or(0)).collect();
-        let freqs: Vec<u32> = cores.iter().map(|&c| cpu_base_freq(c).unwrap_or(0)).collect();
+        let caps: Vec<u32> = cores
+            .iter()
+            .map(|&c| cpu_capacity(c).unwrap_or(0))
+            .collect();
+        let freqs: Vec<u32> = cores
+            .iter()
+            .map(|&c| cpu_base_freq(c).unwrap_or(0))
+            .collect();
         let distinct_cap = {
             let mut s = caps.iter().copied().filter(|&v| v > 0).collect::<Vec<_>>();
             s.sort_unstable();
@@ -406,10 +418,6 @@ mod tests {
         };
         pin_to_core(core);
         let actual = unsafe { libc::sched_getcpu() } as usize;
-        assert_eq!(
-            actual, core,
-            "绑定到核 {} 后应运行在核 {} 上",
-            core, actual
-        );
+        assert_eq!(actual, core, "绑定到核 {} 后应运行在核 {} 上", core, actual);
     }
 }

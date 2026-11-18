@@ -332,7 +332,11 @@ fn parse_target(s: &str) -> Result<SocketAddr, String> {
 
 /// 探测"本机去板卡方向的出口 IP"——UDP connect 只做路由查表，不发任何报文。
 fn detect_egress_ip(board: IpAddr) -> Result<IpAddr, String> {
-    let bind = if board.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let bind = if board.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     let s = UdpSocket::bind(bind).map_err(|e| format!("bind {bind} failed: {e}"))?;
     // 目标可能是广播地址（192.168.5.255）：不设 SO_BROADCAST 的话，连 connect()
     // 都会直接返回 EACCES (Permission denied)。send_cmd 里同样有这一句。
@@ -398,7 +402,11 @@ fn ctrl_roundtrip(
     debug: u32,
 ) -> Result<Option<(SocketAddr, CtrlMsg)>, String> {
     let bytes = serialize(&cmd)?;
-    let bind = if target.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let bind = if target.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     let sock = UdpSocket::bind(bind).map_err(|e| format!("bind {bind} failed: {e}"))?;
     // 允许发往广播地址（192.168.5.255）；没有这一句 send_to 会报 EACCES
     sock.set_broadcast(true)
@@ -409,7 +417,10 @@ fn ctrl_roundtrip(
     let deadline = sent_at + timeout;
     let mid = cmd.get_msg_id();
     if debug > 0 {
-        eprintln!("[ctrl] sent {} bytes to {target}, msg_id={mid}", bytes.len());
+        eprintln!(
+            "[ctrl] sent {} bytes to {target}, msg_id={mid}",
+            bytes.len()
+        );
     }
     let mut buf = vec![0u8; 9000];
     loop {
@@ -465,7 +476,9 @@ fn ctrl_roundtrip(
             // 真正该退出的是信号处理器（它会打出横幅并 exit），这里继续等即可。
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {
                 if debug > 0 {
-                    eprintln!("[ctrl] recv interrupted by a signal; still waiting for msg_id={mid}");
+                    eprintln!(
+                        "[ctrl] recv interrupted by a signal; still waiting for msg_id={mid}"
+                    );
                 }
             }
             Err(e) => return Err(format!("recv failed: {e}")),
@@ -557,7 +570,11 @@ impl AggPrinter {
 /// 也才能发现"在线却始终不开始抓"的异常板卡）。
 fn enumerate_boards(target: SocketAddr, per_round: Duration, debug: u32) -> Vec<SocketAddr> {
     let mut found: Vec<SocketAddr> = Vec::new();
-    let bind = if target.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let bind = if target.is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     // 多轮是为了抗广播回复碰撞/错峰：任何一轮新增都算发现
     for round in 0..3 {
         let qid = new_msg_id();
@@ -645,7 +662,11 @@ fn switch_all(
     if boards.is_empty() {
         return Ok(Vec::new());
     }
-    let bind = if boards[0].is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+    let bind = if boards[0].is_ipv4() {
+        "0.0.0.0:0"
+    } else {
+        "[::]:0"
+    };
     let sock = UdpSocket::bind(bind).map_err(|e| format!("bind {bind} failed: {e}"))?;
     sock.set_broadcast(true)
         .map_err(|e| format!("set_broadcast failed: {e}"))?;
@@ -678,29 +699,29 @@ fn switch_all(
         sock.set_read_timeout(Some(remain.min(POLL).max(Duration::from_millis(1))))
             .map_err(|e| e.to_string())?;
         match sock.recv_from(&mut buf) {
-            Ok((n, from)) => {
-                match CtrlMsg::read(&mut Cursor::new(&buf[..n])) {
-                    Ok(reply) => {
-                        let mid = reply.get_msg_id();
-                        if let Some(board) = pending.remove(&mid) {
-                            match reply {
-                                CtrlMsg::SwitchFWReply { succeeded, .. } => {
-                                    results.push((board, Ok(succeeded)));
-                                }
-                                other => results.push((
-                                    board,
-                                    Err(format!("unexpected reply: {}", reply_name(&other))),
-                                )),
+            Ok((n, from)) => match CtrlMsg::read(&mut Cursor::new(&buf[..n])) {
+                Ok(reply) => {
+                    let mid = reply.get_msg_id();
+                    if let Some(board) = pending.remove(&mid) {
+                        match reply {
+                            CtrlMsg::SwitchFWReply { succeeded, .. } => {
+                                results.push((board, Ok(succeeded)));
                             }
-                        } else if debug > 0 {
-                            eprintln!("[ctrl] ignoring SwitchFW reply for unknown msg_id={mid} from {from}");
+                            other => results.push((
+                                board,
+                                Err(format!("unexpected reply: {}", reply_name(&other))),
+                            )),
                         }
-                    }
-                    Err(e) => {
-                        eprintln!("[ctrl] warning: unparsable reply ({n} bytes) from {from}: {e}");
+                    } else if debug > 0 {
+                        eprintln!(
+                            "[ctrl] ignoring SwitchFW reply for unknown msg_id={mid} from {from}"
+                        );
                     }
                 }
-            }
+                Err(e) => {
+                    eprintln!("[ctrl] warning: unparsable reply ({n} bytes) from {from}: {e}");
+                }
+            },
             Err(e)
                 if e.kind() == std::io::ErrorKind::WouldBlock
                     || e.kind() == std::io::ErrorKind::TimedOut
@@ -775,7 +796,11 @@ fn run(args: &Args) -> i32 {
     note(format!(
         "board   : {target}    storage: {} ({storage})    mode: {}",
         args.storage.label(),
-        if multi { "MULTI-BOARD (broadcast)" } else { "single board (unicast)" }
+        if multi {
+            "MULTI-BOARD (broadcast)"
+        } else {
+            "single board (unicast)"
+        }
     ));
     if args.fw.file_name().and_then(|s| s.to_str()) != Some("BOOT.bin") {
         note("note    : board always requests \"BOOT.bin\"; this file is served under that name");
@@ -816,10 +841,18 @@ fn run(args: &Args) -> i32 {
         println!("{}", yaml_switchfw(sid, &md5, storage));
         println!();
         if multi {
-            println!("would enumerate online boards with a broadcast Query, then serve up to {} of", args.max_clients);
-            println!("them concurrently and send SwitchFW to EVERY online board (storage={storage})");
+            println!(
+                "would enumerate online boards with a broadcast Query, then serve up to {} of",
+                args.max_clients
+            );
+            println!(
+                "them concurrently and send SwitchFW to EVERY online board (storage={storage})"
+            );
         } else {
-            println!("would send: FetchFW to {target}, then serve {} over TFTP, then SwitchFW (storage={storage})", args.fw.display());
+            println!(
+                "would send: FetchFW to {target}, then serve {} over TFTP, then SwitchFW (storage={storage})",
+                args.fw.display()
+            );
         }
         println!("would NOT reboot (this tool never reboots)");
         return EXIT_OK;
@@ -828,7 +861,11 @@ fn run(args: &Args) -> i32 {
     // ---------------- [2/5] 探活 / 枚举 ----------------
     let mut boards: Vec<SocketAddr> = Vec::new();
     if multi {
-        step(2, N, format!("preflight: enumerating online boards (broadcast Query {target})"));
+        step(
+            2,
+            N,
+            format!("preflight: enumerating online boards (broadcast Query {target})"),
+        );
         let per_round = Duration::from_secs(args.query_timeout.max(1));
         boards = enumerate_boards(target, per_round, args.debug);
         if boards.is_empty() {
@@ -1011,10 +1048,17 @@ fn run(args: &Args) -> i32 {
 
         if rep.served_md5 != md5 {
             println!();
-            eprintln!("error: the firmware file CHANGED while it was being served - refusing to switch");
+            eprintln!(
+                "error: the firmware file CHANGED while it was being served - refusing to switch"
+            );
             eprintln!("       md5 computed before serving : {}", hex16(&md5));
-            eprintln!("       md5 of the bytes actually served: {}", hex16(&rep.served_md5));
-            eprintln!("       The board(s) staged the SERVED content, so sending the earlier md5 in");
+            eprintln!(
+                "       md5 of the bytes actually served: {}",
+                hex16(&rep.served_md5)
+            );
+            eprintln!(
+                "       The board(s) staged the SERVED content, so sending the earlier md5 in"
+            );
             eprintln!("       SwitchFW would fail the board's own check (succeeded=0).");
             eprintln!("       Re-run ./upgrade_fw to fetch the file as it is now.");
             return EXIT_USAGE;
@@ -1048,8 +1092,9 @@ fn run(args: &Args) -> i32 {
                         *b,
                         "NOT STARTED (answered preflight, never sent an RRQ)".into(),
                     ));
-                    fetch_failed
-                        .push(format!("{b}: answered preflight but never started fetching"));
+                    fetch_failed.push(format!(
+                        "{b}: answered preflight but never started fetching"
+                    ));
                 }
             }
         }
@@ -1071,7 +1116,10 @@ fn run(args: &Args) -> i32 {
 
         if args.fetch_only {
             println!();
-            println!("-- fetch-only: firmware staged on {} (storage={storage}), NOT switched --", args.storage.label());
+            println!(
+                "-- fetch-only: firmware staged on {} (storage={storage}), NOT switched --",
+                args.storage.label()
+            );
             print_board_table(&boards, &fetch_lines, &[]);
             if !fetch_failed.is_empty() {
                 banner_fetch_failed(
@@ -1136,11 +1184,19 @@ fn run(args: &Args) -> i32 {
     // ---------------- [5/5] 汇总 ----------------
     step(5, N, "summary");
     println!("      firmware     {}", args.fw.display());
-    println!("      size         {} bytes ({})", meta.len(), human(meta.len()));
+    println!(
+        "      size         {} bytes ({})",
+        meta.len(),
+        human(meta.len())
+    );
     println!("      md5          {}", hex16(&served_md5));
     println!(
         "      target       {target}  ({})",
-        if multi { "broadcast: multi-board" } else { "unicast: single board" }
+        if multi {
+            "broadcast: multi-board"
+        } else {
+            "unicast: single board"
+        }
     );
     println!("      storage      {} ({storage})", args.storage.label());
     println!("      tftp         {tftp_desc}");
@@ -1174,9 +1230,7 @@ fn run(args: &Args) -> i32 {
         );
         println!("This tool never reboots. Reboot the boards when ready, e.g.");
         for b in &boards {
-            println!(
-                "  cargo run --release --bin send_cmd -- -a {b} -c cmd/Reboot.yaml -d 1 -t 3"
-            );
+            println!("  cargo run --release --bin send_cmd -- -a {b} -c cmd/Reboot.yaml -d 1 -t 3");
         }
         EXIT_OK
     };
@@ -1212,7 +1266,9 @@ fn print_board_table(
 }
 fn hint_switch_only(args: &Args, transferred_now: bool) {
     if transferred_now {
-        eprintln!("hint: the firmware was transferred completely, so do NOT re-fetch. Retry just the switch with:");
+        eprintln!(
+            "hint: the firmware was transferred completely, so do NOT re-fetch. Retry just the switch with:"
+        );
     } else {
         eprintln!("hint: retry just the switch (no transfer) with:");
     }

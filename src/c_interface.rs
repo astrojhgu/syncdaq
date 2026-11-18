@@ -5,7 +5,7 @@ use lockfree_object_pool::LinearOwnedReusable;
 use num::Complex;
 
 use crate::{
-    ctrl_msg::{send_cmd, CtrlMsg},
+    ctrl_msg::{CtrlMsg, send_cmd},
     default_cfg::DEFAULT_CTRL_PORT,
     device_discovery::get_device_info,
     payload::{Payload, n_pt_per_frame},

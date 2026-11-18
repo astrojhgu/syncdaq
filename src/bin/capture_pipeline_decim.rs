@@ -1,6 +1,11 @@
 use lockfree_object_pool::LinearOwnedReusable;
 use num::Complex;
-use std::{fs::File, io::Write, net::UdpSocket, sync::{Arc, atomic::AtomicBool}};
+use std::{
+    fs::File,
+    io::Write,
+    net::UdpSocket,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 use clap::Parser;
 use crossbeam::channel::unbounded;
@@ -58,7 +63,7 @@ fn main() {
     //let (tx, rx) = bounded::<LinearOwnedReusable<Payload>>(65536);
     let (tx, rx) = unbounded::<LinearOwnedReusable<Payload<Complex<i16>>>>();
     //let pool1 = Arc::clone(&pool);
-    let running=Arc::new(AtomicBool::new(true));
+    let running = Arc::new(AtomicBool::new(true));
     std::thread::spawn(|| recv_pkt(socket.into(), tx, running));
 
     let mut npkt_to_dump = 0;

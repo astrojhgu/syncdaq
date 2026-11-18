@@ -322,9 +322,8 @@ pub fn resample2_streams(
         // 奇数流对称 FIR
         let mut j = 0usize;
         while j <= j_max {
-            let c = Simd::<i32, 16>::splat(unsafe {
-                std::ptr::read(cp.add(2 * j + 1).cast::<i32>())
-            });
+            let c =
+                Simd::<i32, 16>::splat(unsafe { std::ptr::read(cp.add(2 * j + 1).cast::<i32>()) });
             let op_i = unsafe { load16_i32(ob.add(j)) };
             let op_q = unsafe { load16_i32(obq.add(j)) };
             let om_i = unsafe { load16_i32(ob.sub(j + 1)) };
@@ -346,7 +345,9 @@ pub fn resample2_streams(
             o[2 * k + 1] = qa[k];
             k += 1;
         }
-        unsafe { std::ptr::copy_nonoverlapping(o.as_ptr(), out_ptr.add(out_idx), 32); }
+        unsafe {
+            std::ptr::copy_nonoverlapping(o.as_ptr(), out_ptr.add(out_idx), 32);
+        }
         v += 1;
     }
 
@@ -362,16 +363,8 @@ pub fn resample2_streams(
             eq.as_mut_ptr().add(half),
             half,
         );
-        std::ptr::copy(
-            oi.as_ptr().add(n_block),
-            oi.as_mut_ptr(),
-            m_half,
-        );
-        std::ptr::copy(
-            oq.as_ptr().add(n_block),
-            oq.as_mut_ptr(),
-            m_half,
-        );
+        std::ptr::copy(oi.as_ptr().add(n_block), oi.as_mut_ptr(), m_half);
+        std::ptr::copy(oq.as_ptr().add(n_block), oq.as_mut_ptr(), m_half);
     }
     state.ei.truncate(cap);
     state.eq.truncate(cap);
@@ -665,7 +658,10 @@ impl FirStreamState {
 #[inline(always)]
 unsafe fn extract_i16_wide(src: *const i16) -> Simd<i32, 16> {
     let s = Simd::<i16, 32>::from_slice(unsafe { std::slice::from_raw_parts(src, 32) });
-    let picked = simd_swizzle!(s, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]);
+    let picked = simd_swizzle!(
+        s,
+        [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]
+    );
     picked.cast::<i32>()
 }
 
@@ -673,7 +669,10 @@ unsafe fn extract_i16_wide(src: *const i16) -> Simd<i32, 16> {
 #[inline(always)]
 unsafe fn extract_q16_wide(src: *const i16) -> Simd<i32, 16> {
     let s = Simd::<i16, 32>::from_slice(unsafe { std::slice::from_raw_parts(src, 32) });
-    let picked = simd_swizzle!(s, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]);
+    let picked = simd_swizzle!(
+        s,
+        [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31]
+    );
     picked.cast::<i32>()
 }
 
@@ -694,8 +693,19 @@ pub fn fir_symmetric_full_rate_streams(
     state: &mut FirStreamState,
     bit_shift: u32,
 ) {
-    assert_eq!(output.len(), input.len(), "fir streams: 输入/输出长度必须相等");
-    fir_streams_core(input.as_ptr(), output.as_mut_ptr(), input.len(), coeffs_i32, state, bit_shift);
+    assert_eq!(
+        output.len(),
+        input.len(),
+        "fir streams: 输入/输出长度必须相等"
+    );
+    fir_streams_core(
+        input.as_ptr(),
+        output.as_mut_ptr(),
+        input.len(),
+        coeffs_i32,
+        state,
+        bit_shift,
+    );
 }
 
 /// 原地版本：在同一缓冲区上完成全速率 FIR（读入 state 后才写回，in-place 安全）。
@@ -707,7 +717,14 @@ pub fn fir_symmetric_full_rate_streams_inplace(
     state: &mut FirStreamState,
     bit_shift: u32,
 ) {
-    fir_streams_core(data.as_ptr(), data.as_mut_ptr(), data.len(), coeffs_i32, state, bit_shift);
+    fir_streams_core(
+        data.as_ptr(),
+        data.as_mut_ptr(),
+        data.len(),
+        coeffs_i32,
+        state,
+        bit_shift,
+    );
 }
 
 /// 核心实现：通过 raw pointer 读写，ingest 阶段完整读入 state 后才写 output，
@@ -817,7 +834,9 @@ fn fir_streams_core(
             o[2 * j + 1] = qa[j];
             j += 1;
         }
-        unsafe { std::ptr::copy_nonoverlapping(o.as_ptr(), output_ptr.add(n0 * 2), 32); }
+        unsafe {
+            std::ptr::copy_nonoverlapping(o.as_ptr(), output_ptr.add(n0 * 2), 32);
+        }
         v += 1;
     }
 
@@ -1144,7 +1163,10 @@ mod tests {
 
     #[test]
     fn fir_streams_match_plain() {
-        use super::{FirStreamState, fir_symmetric_full_rate_plain, fir_symmetric_full_rate_streams_plain_coeffs};
+        use super::{
+            FirStreamState, fir_symmetric_full_rate_plain,
+            fir_symmetric_full_rate_streams_plain_coeffs,
+        };
         use crate::firdecim2::fir_coeffs::fir_anti_aliasing_coeffs;
         let coeff = fir_anti_aliasing_coeffs();
         let bit_shift = 4;
@@ -1230,11 +1252,7 @@ mod tests {
         );
 
         for i in 0..out_once.len() {
-            assert_eq!(
-                out_seg[i], out_once[i],
-                "fir 分段处理在索引 {} 处不一致",
-                i
-            );
+            assert_eq!(out_seg[i], out_once[i], "fir 分段处理在索引 {} 处不一致", i);
         }
     }
 }
