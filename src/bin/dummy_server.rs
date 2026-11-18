@@ -95,14 +95,14 @@ fn main() {
             SetBitShift {
                 msg_id,
                 port_id,
-                lsb_bit_idx,
+                shift,
             } => {
-                shifts.insert(port_id, lsb_bit_idx);
+                shifts.insert(port_id, shift);
                 SetBitShiftReply { msg_id }
             }
             GetBitShift { msg_id, port_id } => GetBitShiftReply {
                 msg_id,
-                lsb_bit_idx: shifts.get(&port_id).copied().unwrap_or(0),
+                shift: shifts.get(&port_id).copied().unwrap_or(0),
             },
             ClrOv { msg_id } => ClrOvReply { msg_id },
 

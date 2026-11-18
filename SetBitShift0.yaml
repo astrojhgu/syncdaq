@@ -1,0 +1,32 @@
+- !SetBitShift
+  msg_id: 0
+  port_id: 0
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 1
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 2
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 3
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 4
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 5
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 6
+  shift: 0
+- !SetBitShift
+  msg_id: 0
+  port_id: 7
+  shift: 0

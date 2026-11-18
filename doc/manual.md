@@ -111,9 +111,54 @@ SyncDAQ 是一块**同步采集板**：8 路 I/Q ADC 经 RFDC 下变频，FPGA �
 | `GetGt` | `cmd/GetGt.yaml` | 读回四路 GT 的 pre-cursor / post-cursor / txdiff（20 B 回包，与 `GtSet` 请求体同构）。读的是 PL 里 `XPAR_GT_*` 三个寄存器的实际值，PL 重配 / 链路重训后读到的是复位值 | 在线 |
 | `StreamStart` | `cmd/StreamStart.yaml` | 开始数据传输（PPS 对齐） | 就绪 |
 | `StreamStop` | `cmd/StreamStop.yaml` | 停止数据传输（PPS 对齐） | 传输中 |
-| `QueryBitShift` | `cmd/QueryBitShift.yaml` | 查 8bit 固件每通道取哪 8 位 | 在线 |
+| `SetBitShift` | `cmd/SetBitShift.yaml`（单口）/ `SetBitShift{0,3,5,8}.yaml`（8 口） | 设每端口 8bit 窗口：`shift ∈ [0,8]`，**0 = 最高 8 位、8 = 最低 8 位**。仅 8bit 固件有，见 §4.1 | 在线 |
+| `GetBitShift` | `cmd/GetBitShift.yaml` | 逐口读回 8bit 窗口（`shift`） | 在线 |
 | `Reboot` | `cmd/Reboot.yaml` | 重启（`mode`：0 软 POR，1 停喂狗，2 恢复喂狗） | 任意在线状态 |
 | `FetchFW` / `SwitchFW` | `cmd/FetchFW.yaml` | 网络升级固件；切换后需重启生效 | 在线 |
+
+### 4.1 BitShift：每端口 8bit 窗口（仅 8bit 固件）
+
+只有 BD 里带 `mkTruncaterArrayCfg_8_0` 的工程（`640`、`100MSps_iq_8bit`）才有这两条指令。
+16bit 工程（`100`/`320`）里**整条链路不参与编译**（`gpio.h` 的 `BIT_SHIFT_BASEADDR` 推导）：
+struct、两个 handler、dispatch 里 `0x06`/`0x106` 两个 case、`set/get_bit_shift`、main 的上电
+初始化全部被 `#ifdef` 裁掉，发过去会落进 `default` 收到 `msg_type=0xffffffff` 的 InvalidMsg。
+
+`shift` 是**窗口向右移动的 bit 数**，取值 `[0, 8]`：
+
+| `shift` | 输出窗口 | 含义 |
+|---|---|---|
+| 0 | bit[15:8] | 最高 8 位（**固件上电默认值**，`main.c` 里显式写入） |
+| 4 | bit[11:4] | 中间任意档 |
+| 8 | bit[7:0] | 最低 8 位 |
+
+换算只存在于固件 `gpio.c` 一处：PL 的 4bit 寄存器存的是窗口**最低位下标**
+`cfg = 8 - shift`，`GetBitShift` 读回时再 `8 - cfg`。总线与上层代码一律只说 `shift`。
+
+**三个必须知道的坑：**
+
+1. **与旧字段语义互补**：旧固件字段叫 `lsb_bit_idx`，`shift = 8 - lsb_bit_idx`。老主机发
+   `lsb=0`（要最低 8 位）打到新固件上会被读成 `shift=0`（要最高 8 位），数据静默反过来。
+   `msg_type` 没变，所以固件与主机工具**必须成套升级**。
+2. **总线层无法区分新旧固件**：`8-(8-x)=x` 自反 —— 老固件 `SetBitShift x` 读回 `x`，新固件
+   `SetBitShift shift=x` 读回 `8-(8-x)=x`，同一个数。所以 `GetBitShift` 的返回值不能用来
+   判断固件新旧，只能看 `Query` 的 `sw_ver`（编译时间）。
+3. **硬件是「带半 LSB 舍入」的截位，不是裸取位**：`bsv/Truncater.bsv` 的 `truncate_no_bias`
+   在 `cfg>0` 时先加半 LSB 再取位，加法在 16bit 内**溢出回绕**。实测后果：
+   - `cfg=8`（`shift=0`）：`|x| ≤ 255` 输出 0；`x ≤ -129` 才输出 255；`x ≥ 256` 才开始正常
+   - `cfg=7`（`shift=1`）：`|x| ≤ 126` 输出 0
+   - `cfg=0`（`shift=8`）：直接取 bit[7:0]，无舍入，正常
+
+   所以小幅输入下 `shift=0` 的数据流看起来就是**全 0**，这是 PL 的设计行为，不是链路坏了
+   （老固件 `lsb_bit_idx=8` 走的是同一条代码路径）。要验证链路，切到 `shift=8` 抓一段对照，
+   应还原成低 8 位的分布。
+
+   `640` 工程实测（信号幅度约 ±20 LSB，`shift` 扫描 200 包）：
+
+   | `shift` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+   |---|---|---|---|---|---|---|---|---|---|
+   | 不同值个数 | 1 | 1 | 1 | 3 | 3 | 7 | 12 | 22 | 42 |
+   | 标准差 | 0 | 0 | 0 | 2.0 | 36.9 | 92.5 | 108 | 119 | 122 |
+
 
 ## 5 指令超时时间
 
@@ -125,7 +170,7 @@ SyncDAQ 是一块**同步采集板**：8 路 I/Q ADC 经 RFDC 下变频，FPGA �
 | `XGbeCfgQuery` | 26 ms | 1 | |
 | `GetDSA` | 3–7 ms | 1 | |
 | `SetDSA` | 3 ms | 1 | |
-| `QueryBitShift` | 0.3 ms | 1 | |
+| `GetBitShift` / `SetBitShift` | 0.3 ms | 1 | 纯寄存器读写 |
 | `QsfpInfo` | 407 ms | 1 | I²C 读光模块，普通指令里最慢 |
 | `QsfpSet` | 未单独测 | 1 | 写 I²C，与 `QsfpInfo` 同量级 |
 | `QsfpReset` | `hold_ms` + 往返 | 1 | 实测 `hold_ms`=0/10/600 时 0.00 / 0.01 / 0.49 s（600 被钳到 500） |

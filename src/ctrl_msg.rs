@@ -176,14 +176,14 @@ pub enum CtrlMsg {
     SetBitShift {
         msg_id: u32,
         port_id: u32,
-        lsb_bit_idx: u32,
+        shift: u32,
     },
     #[brw(magic(0xff_00_00_06_u32))]
     SetBitShiftReply { msg_id: u32 },
     #[brw(magic(0x01_06_u32))]
     GetBitShift { msg_id: u32, port_id: u32 },
     #[brw(magic(0xff_00_01_06_u32))]
-    GetBitShiftReply { msg_id: u32, lsb_bit_idx: u32 },
+    GetBitShiftReply { msg_id: u32, shift: u32 },
     #[brw(magic(0x07_u32))]
     PwrCtrl { msg_id: u32, op_code: u32 },
     #[brw(magic(0xff_00_00_07_u32))]
@@ -717,11 +717,11 @@ impl Display for CtrlMsg {
             CtrlMsg::SetBitShift {
                 msg_id,
                 port_id,
-                lsb_bit_idx,
+                shift,
             } => {
                 writeln!(
                     f,
-                    "SetBitShift{{ msg_id: {msg_id}, port_id: {port_id}, lsb_bit_idx: {lsb_bit_idx} }}"
+                    "SetBitShift{{ msg_id: {msg_id}, port_id: {port_id}, shift: {shift} }}"
                 )
             }
             CtrlMsg::SetBitShiftReply { msg_id } => {
@@ -732,11 +732,11 @@ impl Display for CtrlMsg {
             }
             CtrlMsg::GetBitShiftReply {
                 msg_id,
-                lsb_bit_idx,
+                shift,
             } => {
                 writeln!(
                     f,
-                    "GetBitShiftReply{{ msg_id: {msg_id}, lsb_bit_idx: {lsb_bit_idx} }}"
+                    "GetBitShiftReply{{ msg_id: {msg_id}, shift: {shift} }}"
                 )
             }
             CtrlMsg::PwrCtrl { msg_id, op_code } => {
