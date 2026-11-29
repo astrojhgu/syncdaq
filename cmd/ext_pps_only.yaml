@@ -1,0 +1,4 @@
+- !SetClk
+  msg_id: 0
+  clk_src: 1      # 时钟仍用 GPS_10M（外部时钟还在，但这里只想换 PPS 源）
+  pps_src: 1      # PPS 源切到 EXT_PPS —— 外部 PPS 已断开，用来模拟 PPS 缺失

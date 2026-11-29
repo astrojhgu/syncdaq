@@ -1,0 +1,9 @@
+- !AwaitPps
+  msg_id: 0
+  # 等下一个 PPS：板卡收到后阻塞到下一个 PPS 上升沿才回 WaitPpsReply。
+  # 回复 12B，带 timeout 字段：
+  #   timeout = 0 -> 等到了 PPS 上升沿（回包时刻就是 PPS 沿之后的第一帧）
+  #   timeout = 1 -> PpsWaiter 的硬件超时（约 1 s 内没有 PPS 上升沿）
+  # 两种都回包；只有 PL 时钟停/AXI 挂起才没有回包（那时只能靠看门狗）。
+  # 实测示例：
+  #   ./target/release/send_cmd -a 172.20.2.167:3000 -c cmd/AwaitPps.yaml -t 3

@@ -237,6 +237,21 @@ pub enum CtrlMsg {
         pps_src: u32,
         clk_state: u32,
     },
+    /// 等下一个 PPS：板卡收到后 arm PL 的 PpsWaiter，并在 AXI 读上阻塞到
+    /// 下一个 PPS 上升沿，然后回 `WaitPpsReply`。
+    ///
+    /// 板卡侧的超时来自 PpsWaiter 自己的读路径兜底（bsv: `await(pps_rise||timeout)`，
+    /// `timeout = clk_cnt > 160e6`，约 1 s）：等不到 PPS 时 AXI 读照样返回，
+    /// 数据 bit0 = 1。固件把这个位原样放进回复的 `timeout` 字段：
+    ///   0 = 等到了 PPS 上升沿（回复时刻就是 PPS 沿之后的第一帧）
+    ///   1 = 硬件超时（约 1 s 内没有 PPS 上升沿）
+    /// ⚠ 若 PL 时钟停了（timeout 计数不走）或 AXI 本身挂起，handler 不会返回，
+    /// 那种情况没有回包，只能靠看门狗复位。
+    /// 线上布局：请求 magic(4)+msg_id(4)=8B；回复多一个 timeout，共 12B。
+    #[brw(magic(0x00_00_00_11_u32))]
+    AwaitPps { msg_id: u32 },
+    #[brw(magic(0xff_00_00_11_u32))]
+    WaitPpsReply { msg_id: u32, timeout: u32 },
     #[brw(magic(0x00_00_00_0d_u32))]
     SetMixer {
         msg_id: u32,
@@ -827,6 +842,16 @@ impl Display for CtrlMsg {
                     pps_src_name(*pps_src),
                 )
             }
+            CtrlMsg::AwaitPps { msg_id } => {
+                writeln!(f, "AwaitPps{{msg_id:{msg_id}}}")
+            }
+            CtrlMsg::WaitPpsReply { msg_id, timeout } => {
+                writeln!(
+                    f,
+                    "WaitPpsReply{{msg_id:{msg_id}, timeout:{timeout}{}}}",
+                    if *timeout != 0 { " (no pps)" } else { " (got pps)" }
+                )
+            }
             CtrlMsg::SetMixer {
                 msg_id,
                 nports: _,
@@ -1269,6 +1294,8 @@ impl CtrlMsg {
             SetClkReply { msg_id, .. } => *msg_id = mid,
             GetClk { msg_id, .. } => *msg_id = mid,
             GetClkReply { msg_id, .. } => *msg_id = mid,
+            AwaitPps { msg_id, .. } => *msg_id = mid,
+            WaitPpsReply { msg_id, .. } => *msg_id = mid,
             SetMixer { msg_id, .. } => *msg_id = mid,
             SetMixerReply { msg_id } => *msg_id = mid,
             GetMixer { msg_id } => *msg_id = mid,
@@ -1342,6 +1369,8 @@ impl CtrlMsg {
             SetClkReply { msg_id, .. } => *msg_id,
             GetClk { msg_id, .. } => *msg_id,
             GetClkReply { msg_id, .. } => *msg_id,
+            AwaitPps { msg_id, .. } => *msg_id,
+            WaitPpsReply { msg_id, .. } => *msg_id,
             SetMixer { msg_id, .. } => *msg_id,
             SetMixerReply { msg_id } => *msg_id,
             GetMixer { msg_id } => *msg_id,
@@ -1953,6 +1982,44 @@ mod layout_tests {
         assert_eq!(&b[8..12], &2_u32.to_le_bytes(), "clk_src@8");
         assert_eq!(&b[12..16], &1_u32.to_le_bytes(), "pps_src@12");
         assert_eq!(&b[16..20], &1_u32.to_le_bytes(), "clk_state@16");
+    }
+
+    /// 锁定 AwaitPps / WaitPpsReply 的线上布局（与 C 端 `struct AwaitPps` /
+    /// `struct WaitPpsReply` 一一对应）：请求 8B；回复 12B
+    /// （msg_type@0, msg_id@4, timeout@8）。timeout=0 等到 PPS，1 硬件超时。
+    #[test]
+    fn await_pps_wire_layout() {
+        let req = CtrlMsg::AwaitPps { msg_id: 0x88 };
+        let mut buf = Cursor::new(Vec::new());
+        req.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 8, "AwaitPps 线上长度应为 8B");
+        assert_eq!(&b[0..4], &0x00_00_00_11_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x88_u32.to_le_bytes(), "msg_id@4");
+
+        // 正常等到 PPS
+        let reply = CtrlMsg::WaitPpsReply {
+            msg_id: 0x88,
+            timeout: 0,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        reply.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 12, "WaitPpsReply 线上长度应为 12B");
+        assert_eq!(&b[0..4], &0xff_00_00_11_u32.to_le_bytes(), "msg_type@0");
+        assert_eq!(&b[4..8], &0x88_u32.to_le_bytes(), "msg_id@4");
+        assert_eq!(&b[8..12], &0_u32.to_le_bytes(), "timeout@8 = 0");
+
+        // 硬件超时（无 PPS 上升沿）
+        let reply = CtrlMsg::WaitPpsReply {
+            msg_id: 0x89,
+            timeout: 1,
+        };
+        let mut buf = Cursor::new(Vec::new());
+        reply.write(&mut buf).expect("write");
+        let b = buf.into_inner();
+        assert_eq!(b.len(), 12, "WaitPpsReply 线上长度应为 12B");
+        assert_eq!(&b[8..12], &1_u32.to_le_bytes(), "timeout@8 = 1");
     }
 
     /// 锁定 GetGt / GetGtReply 的线上布局（与 C 端 `struct GetGt` /

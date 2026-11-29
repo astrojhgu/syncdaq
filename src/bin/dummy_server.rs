@@ -156,6 +156,10 @@ fn main() {
                 clk_state: 1,
             },
 
+            // 等下一个 PPS：dummy 没有 PPS 硬件，立即回包并报 timeout=0，
+            // 只验证协议通路。真固件会阻塞到 PPS 沿（约 1 s 硬件超时报 timeout=1）。
+            AwaitPps { msg_id } => WaitPpsReply { msg_id, timeout: 0 },
+
             // GT 均衡：真固件写/读 PL 的三个 AXI GPIO 寄存器（XPAR_GT_*_BASEADDR），
             // 每路 5 bit 按 pack_gpio20 打包；dummy 直接存数组。
             GtSet {
