@@ -880,14 +880,16 @@ impl Display for CtrlMsg {
                     f,
                     "GetMixerReply {{msg_id: {msg_id}, nports: {nports}, freq: ["
                 )?;
-                // 回读值来自 NCO 频率字的反算，带 ~1e-11 MHz 的浮点尾数；
-                // 按 1 Hz 显示（6 位小数）就够，别把 100.49999999999727 摆出来。
+                // 故意打印 f64 的最短可往返表示（完整精度）：回读值来自 48 位
+                // NCO 频率字的反算，μHz 级尾数（例如 -159.999999999997、
+                // 257.123456788988847）是硬件量化的真实信息，不该被显示丢掉。
+                // 只想看整数的话在外面自己四舍五入。
                 for x in freq {
-                    write!(f, "{x:.6}, ")?;
+                    write!(f, "{x}, ")?;
                 }
                 write!(f, "], phase: [")?;
                 for x in phase {
-                    write!(f, "{x:.6}, ")?;
+                    write!(f, "{x}, ")?;
                 }
                 writeln!(f, "]}}")
             }
