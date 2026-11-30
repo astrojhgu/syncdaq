@@ -3,7 +3,6 @@
   clk_src: 2
   pps_src: 1
 
-
 - !XGbeCfgSingle
   msg_id: 287454020
   port_id: 0
@@ -134,35 +133,3 @@
   msg_id: 0
   port_id: 7
   dsa_value: 0
-- !SetBitShift
-  msg_id: 0
-  port_id: 0
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 1
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 2
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 3
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 4
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 5
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 6
-  shift: 3
-- !SetBitShift
-  msg_id: 0
-  port_id: 7
-  shift: 3
