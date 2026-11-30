@@ -58,11 +58,17 @@ seq_before=$(grep -c "收到 seq=0" /tmp/fold_0.log)
 timeout 10 ./target/release/send_cmd -a "$CTRL_IP":3000 -c cmd/StreamStart.yaml -t 3 2>&1 \
   | grep -c StreamStartReply >/dev/null
 say "StreamStart sent"
-sleep 5
 
 # ---- 5. 硬验证：seq=0 到了，或者（首轮）确实在收包 ----
-seq_after=$(grep -c "收到 seq=0" /tmp/fold_0.log)
-acc=$(grep -o "累加 [0-9]* 包" /tmp/fold_0.log | tail -1 | grep -o "[0-9]*")
+# 不能固定 sleep 5：fold_pps 恰好每 5 秒打一行统计，卡在边界上会读到 acc=0 而误判。
+# 改成轮询，最多等 18 s。
+for w in 1 2 3 4 5 6; do
+  sleep 3
+  seq_after=$(grep -c "收到 seq=0" /tmp/fold_0.log)
+  acc=$(grep -o "累加 [0-9]* 包" /tmp/fold_0.log | tail -1 | grep -o "[0-9]*")
+  [ "$seq_after" -gt "$seq_before" ] && break
+  { [ "$seq_after" -eq 0 ] && [ "${acc:-0}" -gt 1000 ]; } && break
+done
 if [ "$seq_after" -gt "$seq_before" ]; then
   say "seq=0 seen ($seq_before -> $seq_after), acc=$acc"
 elif [ "$seq_after" -eq 0 ] && [ "${acc:-0}" -gt 1000 ]; then
