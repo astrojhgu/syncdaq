@@ -62,9 +62,17 @@ if pgrep -x udhcpd >/dev/null 2>&1; then
     die "已有 udhcpd 在运行（pid: $(pgrep -x udhcpd | tr '\n' ' ')），先手动停掉"
 fi
 if command -v ss >/dev/null 2>&1; then
+    # 只有「未绑定设备」或「绑定到同一个口」的占用才真冲突；
+    # 绑在别的设备上（如 libvirt 的 virbr0）与 $PORT 不冲突，可共存
     port67=$(ss -ulnH 'sport = :67' 2>/dev/null || true)
-    [ -z "$port67" ] \
-        || die "UDP 67 已被占用（$(echo "$port67" | tr '\n' ';')）——本机常是 dnsmasq，先 sudo systemctl stop dnsmasq"
+    while read -r st rq sq laddr peer; do
+        [ -n "$laddr" ] || continue
+        case "$laddr" in
+            *"%$PORT":*) die "UDP 67 已被 $PORT 上的服务占用（$laddr），先停掉它" ;;
+            *%*)         say "提示：UDP 67 被其它设备占用（$laddr），与 $PORT 不冲突，继续" ;;
+            *)           die "UDP 67 已被占用（$laddr，未绑定设备），先停掉占用它的服务" ;;
+        esac
+    done <<< "$port67"
 fi
 
 if [ "$(cat "/sys/class/net/$PORT/carrier" 2>/dev/null || echo 0)" = "0" ]; then
