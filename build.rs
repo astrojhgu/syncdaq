@@ -15,6 +15,10 @@ pub fn main() {
 
     let header_path = include_dir.join("syncdaq.h");
 
+    // 注意：cbindgen.toml 里的 [parse] only_target_dependencies = true 不能删。
+    // 少了它，cbindgen 内部跑的 `cargo metadata --all-features` 会解析全平台依赖，
+    // 为 Linux 构建去下载 Windows-only 的 winapi-i686/x86_64-pc-windows-gnu；
+    // 包拉不到时 build script 无限挂起，表现为 cargo build 卡死、CPU 空闲、无输出。
     cbindgen::Builder::new()
         .with_crate(crate_dir)
         .with_config(cbindgen::Config::from_file("cbindgen.toml").unwrap())

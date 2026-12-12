@@ -2,5 +2,12 @@ language = "C++"
 include_guard = "SDAA_DATA_H"
 namespace = "syncdaq"
 
+# cbindgen 的 `cargo metadata` 默认解析全平台依赖，会为 Linux 构建去下载
+# Windows-only 的 winapi-i686/x86_64-pc-windows-gnu；这些包拉不到时整个
+# build script 就无限挂起（cargo build 卡死、CPU 空闲、无输出）。
+# 头文件里没有跨平台 #[cfg] 类型，只需要目标平台的依赖。
+# 注意这是顶层键（Config），不是 [parse] 段的键。
+only_target_dependencies = true
+
 [export]
 include=["Payload"]
